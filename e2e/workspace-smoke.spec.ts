@@ -18,9 +18,34 @@ test("owner can open every main workspace page and download report exports", asy
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 
+  await page.goto("/settings");
+  for (const [label, path] of [
+    ["Company information", "/settings/company"],
+    ["Taxes", "/settings/taxes"],
+    ["Item categories", "/settings/categories"],
+  ] as const) {
+    await page.getByRole("link", { name: new RegExp(label) }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await page.getByRole("link", { name: "Back to settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  for (const [label, path] of [
+    ["Transaction history", "/pos/transactions"],
+    ["Manage register shifts", "/register-shifts"],
+    ["Manage gift cards", "/gift-cards"],
+  ] as const) {
+    await page.goto("/pos");
+    await page.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await page.getByRole("link", { name: "Back to point of sale", exact: true }).click();
+    await expect(page).toHaveURL(/\/pos$/);
+  }
+
   const pages = [
     "/products", "/inventory", "/customers", "/suppliers", "/purchasing", "/pos", "/pos/transactions",
-    "/promotions", "/gift-cards", "/register-shifts", "/registers", "/reports", "/settings",
+    "/promotions", "/gift-cards", "/register-shifts", "/registers", "/reports", "/settings", "/settings/company", "/settings/taxes", "/settings/categories",
     "/stores", "/team", "/audit-logs", "/notifications", "/subscription",
   ];
   for (const path of pages) {

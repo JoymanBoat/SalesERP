@@ -53,6 +53,9 @@
     "@prisma/engines@7.10.1": true
   },
   "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
     "eslint": {
       "minimatch": "^11.0.1"
     },

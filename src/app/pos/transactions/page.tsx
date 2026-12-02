@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { MembershipRole, OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 
 import { TransactionActions } from "@/components/transaction-actions";
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -84,6 +84,8 @@ export default async function PosTransactionsPage({
           <p className="breadcrumbs"><Link href="/pos">Point of sale</Link> / Transactions</p>
           <h1>Transaction history</h1>
           <p className="header-note">Completed, refunded, returned, and voided sales for {store.name}.</p>
+          <Link className="report-export-link workspace-back-link" href="/pos">Back to point of sale</Link>
+          {(membership.role === MembershipRole.CASHIER || canManagePricing(membership.role)) && <> <Link className="report-export-link workspace-back-link" href="/pos/approvals">Approval requests</Link></>}
         </div>
         <div className="header-store">{count.toLocaleString("en-GH")} records<span>Store transactions</span></div>
       </header>
@@ -149,6 +151,7 @@ export default async function PosTransactionsPage({
                   trackInventory: Boolean(item.variant?.trackInventory),
                 }))}
                 canManage={canManagePricing(membership.role) && (order.status === OrderStatus.PAID || order.status === OrderStatus.PARTIALLY_REFUNDED)}
+                canRequest={membership.role === MembershipRole.CASHIER && (order.status === OrderStatus.PAID || order.status === OrderStatus.PARTIALLY_REFUNDED)}
               />
             </article>
           );

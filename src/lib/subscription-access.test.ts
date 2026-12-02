@@ -17,7 +17,7 @@ function transaction(record: unknown, count = 0) {
 }
 const starter = {
   kind: "PAID", expiresAt: new Date("2026-02-01T00:00:00Z"), packageId: "starter",
-  package: { id: "starter", name: "Starter", features: ["pos", "inventory"], maxStores: 1, maxStaff: 2 },
+  package: { id: "starter", name: "Starter", features: ["pos", "inventory"], maxStores: 1, maxWarehouses: 1, maxStaff: 2 },
 };
 
 describe("subscription capacity checks", () => {
@@ -25,6 +25,7 @@ describe("subscription capacity checks", () => {
     for (const record of [null, { kind: "TRIAL", expiresAt: new Date("2026-02-01"), packageId: null }]) {
       const { tx, countStores, countMembers } = transaction(record);
       await assertSubscriptionCapacity(tx, "org", "stores", now);
+      await assertSubscriptionCapacity(tx, "org", "warehouses", now);
       await assertSubscriptionCapacity(tx, "org", "staff", now);
       expect(countStores).not.toHaveBeenCalled();
       expect(countMembers).not.toHaveBeenCalled();
@@ -34,7 +35,10 @@ describe("subscription capacity checks", () => {
   it("counts active stores and all memberships, including owners", async () => {
     const stores = transaction(starter, 1);
     await expect(assertSubscriptionCapacity(stores.tx, "org", "stores", now)).rejects.toMatchObject({ reason: "stores" });
-    expect(stores.countStores).toHaveBeenCalledWith({ where: { organizationId: "org", active: true } });
+    expect(stores.countStores).toHaveBeenCalledWith({ where: { organizationId: "org", active: true, type: "SHOP" } });
+    const warehouses = transaction(starter, 1);
+    await expect(assertSubscriptionCapacity(warehouses.tx, "org", "warehouses", now)).rejects.toMatchObject({ reason: "warehouses" });
+    expect(warehouses.countStores).toHaveBeenCalledWith({ where: { organizationId: "org", active: true, type: "WAREHOUSE" } });
     const staff = transaction(starter, 2);
     await expect(assertSubscriptionCapacity(staff.tx, "org", "staff", now)).rejects.toMatchObject({ reason: "staff" });
     expect(staff.countMembers).toHaveBeenCalledWith({ where: { organizationId: "org" } });

@@ -88,6 +88,7 @@ export default async function RegisterShiftsPage({
           <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Point of sale</p>
           <h1>Register shifts</h1>
           <p className="header-note">Open and close {register ? `${register.name} at ${store.name}` : `a POS register at ${store.name}`} with a recorded float and counted cash.</p>
+          <Link className="report-export-link workspace-back-link" href="/pos">Back to point of sale</Link>
         </div>
         <div className="header-store">{openShift ? "Shift open" : "No open shift"}<span>{register?.code ?? "No register assigned"}</span></div>
       </header>

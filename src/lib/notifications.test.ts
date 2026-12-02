@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 const {
   aggregateOrder,
   aggregateRefund,
+  countOrders,
+  findCompletions,
   createMany,
   findInvoices,
   findMemberships,
@@ -16,6 +18,8 @@ const {
 } = vi.hoisted(() => ({
   aggregateOrder: vi.fn(),
   aggregateRefund: vi.fn(),
+  countOrders: vi.fn(),
+  findCompletions: vi.fn(),
   createMany: vi.fn(),
   findInvoices: vi.fn(),
   findMemberships: vi.fn(),
@@ -34,7 +38,8 @@ vi.mock("@/lib/prisma", () => ({
     organizationMembership: { findMany: findMemberships },
     purchaseOrder: { findMany: findOrders },
     supplierInvoice: { findMany: findInvoices },
-    order: { aggregate: aggregateOrder },
+    order: { aggregate: aggregateOrder, count: countOrders },
+    auditLog: { findMany: findCompletions },
     refund: { aggregate: aggregateRefund },
     inAppNotification: {
       createMany,
@@ -100,6 +105,8 @@ describe("runScheduledNotifications", () => {
     ]);
     aggregateOrder.mockReset().mockResolvedValue({ _sum: { total: new Prisma.Decimal("250.00") }, _count: { _all: 4 } });
     aggregateRefund.mockReset().mockResolvedValue({ _sum: { amount: new Prisma.Decimal("25.00") } });
+    findCompletions.mockReset().mockResolvedValue([]);
+    countOrders.mockReset().mockResolvedValue(0);
     createMany.mockReset().mockImplementation(async ({ data }) => ({ count: data.length }));
     findNotifications.mockReset().mockResolvedValue([{
       id: "notification-a",
@@ -139,9 +146,9 @@ describe("runScheduledNotifications", () => {
       "DAILY_SALES_SUMMARY",
     ]));
     expect(inserted.some(({ eventKey, title, body }) =>
-      eventKey === "daily-sales:store-a:2026-11-05"
+      eventKey === "daily-sales-21:store-a:2026-11-05"
       && title.includes("2026-11-05")
-      && body.includes("4 completed sales"),
+      && body.includes("4 sales completed"),
     )).toBe(true);
 
     const dailySummaryMemberships = inserted
@@ -154,6 +161,29 @@ describe("runScheduledNotifications", () => {
     expect(inserted.filter(({ type }) => type === "SUPPLIER_INVOICE_OVERDUE")
       .every(({ membershipId }) => ["membership-OWNER", "membership-MANAGER", "membership-ACCOUNTANT"].includes(membershipId)))
       .toBe(true);
+  });
+
+  it("uses today's payments and refunds through 9 pm, not later activity", async () => {
+    await runScheduledNotifications(new Date("2026-11-06T21:05:00.000Z"));
+    expect(aggregateOrder).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ payments: { some: expect.objectContaining({
+        createdAt: { gte: new Date("2026-11-06T00:00:00Z"), lt: new Date("2026-11-06T21:00:00Z") },
+      }) } }),
+    }));
+    expect(aggregateRefund).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ createdAt: { gte: new Date("2026-11-06T00:00:00Z"), lt: new Date("2026-11-06T21:00:00Z") } }),
+    }));
+    expect(createMany.mock.calls.flatMap(([input]) => input.data).some(({ eventKey }) => eventKey === "daily-sales-21:store-a:2026-11-06")).toBe(true);
+  });
+
+  it("counts zero-value completed sales without counting zero payments twice", async () => {
+    findCompletions.mockResolvedValue([{ entityId: "free-sale" }]);
+    countOrders.mockResolvedValue(1);
+    await runScheduledNotifications(new Date("2026-11-06T21:05:00.000Z"));
+    expect(countOrders).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: { in: ["free-sale"] }, total: 0, payments: { none: expect.any(Object) } }),
+    }));
+    expect(createMany.mock.calls.flatMap(([input]) => input.data).some(({ type, body }) => type === "DAILY_SALES_SUMMARY" && body.includes("5 sales completed"))).toBe(true);
   });
 
   it("limits each delivery batch and skips generation for subsequent batches", async () => {

@@ -24,8 +24,8 @@ export default async function LoginPage({
     <main className="auth-layout">
       <section className="auth-story">
         <Link className="brand-lockup" href="/">
-          <span className="brand-symbol">K</span>
-          <span>Keta<span className="brand-light">Retail</span></span>
+          <span className="brand-symbol">O</span>
+          <span>Omni<span className="brand-light">POS</span></span>
         </Link>
         <div className="auth-message">
           <p className="eyebrow">Retail, made clearer</p>
@@ -49,7 +49,7 @@ export default async function LoginPage({
             </div>
           )}
           <LoginForm registered={registered === "1"} />
-          <p className="form-switch">New to Keta Retail? <Link href="/register">Create a business account</Link></p>
+          <p className="form-switch">New to OmniPOS? <Link href="/register">Create a business account</Link></p>
         </div>
       </section>
     </main>

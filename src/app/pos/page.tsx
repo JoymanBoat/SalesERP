@@ -6,7 +6,8 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { canManagePricing, canOperateRegister } from "@/lib/permissions";
 import { availableInventoryQuantity, businessDateInTimeZone } from "@/lib/pos";
 import { prisma } from "@/lib/prisma";
-import { resolveTaxRatesAt } from "@/lib/tax";
+import { resolveCustomTaxRatesAt, resolveTaxRatesAt } from "@/lib/tax";
+import { getTaxSchedule } from "@/lib/tax-schedule";
 import { getWorkspace } from "@/lib/workspace";
 
 export default async function PosPage({
@@ -21,7 +22,7 @@ export default async function PosPage({
     where: { organizationId: organization.id, storeId: store.id, registerId: register?.id ?? "__no_register__", closedAt: null },
     select: { id: true },
   });
-  const [variants, customers, drafts, selectedDraft, promotions, taxHistoryRows] = await Promise.all([
+  const [variants, customers, drafts, selectedDraft, promotions, taxSchedule] = await Promise.all([
     prisma.productVariant.findMany({
       where: {
         organizationId: organization.id,
@@ -86,20 +87,11 @@ export default async function PosPage({
         products: { select: { productId: true } },
       },
     }),
-    prisma.taxRateSetting.findMany({
-      where: { organizationId: organization.id },
-      orderBy: [{ effectiveFrom: "desc" }, { component: "asc" }],
-      take: 60,
-      select: { component: true, rate: true, effectiveFrom: true },
-    }),
+    getTaxSchedule(prisma, organization.id),
   ]);
   const businessDate = businessDateInTimeZone(new Date(), organization.timezone);
-  const taxHistory = taxHistoryRows.map((entry) => ({
-    component: entry.component,
-    rate: entry.rate.toFixed(2),
-    effectiveFrom: entry.effectiveFrom.toISOString().slice(0, 10),
-  }));
-  const taxRates = resolveTaxRatesAt(taxHistory, businessDate);
+  const taxRates = resolveTaxRatesAt(taxSchedule.history, businessDate);
+  taxRates.custom = resolveCustomTaxRatesAt(taxSchedule.custom, businessDate);
   const selectedReservations = new Map(
     selectedDraft?.inventoryReservations.map((reservation) => [reservation.variantId, reservation.quantity]) ?? [],
   );
@@ -157,6 +149,7 @@ export default async function PosPage({
       <div className="pos-toolbar">
         <Link className="report-export-link" href="/pos/transactions">Transaction history</Link>
         <Link className="report-export-link" href="/register-shifts">Manage register shifts</Link>
+        {canOperate && <Link className="report-export-link" href="/pos/approvals">Approval requests</Link>}
         {canManagePricing(membership.role) && <Link className="report-export-link" href="/gift-cards">Manage gift cards</Link>}
       </div>
 
@@ -219,7 +212,7 @@ export default async function PosPage({
               <div><strong>Sale #{draft.number} · {draft.customer ? `${draft.customer.firstName} ${draft.customer.lastName ?? ""}`.trim() : "Walk-in"}</strong><small>{dateFormatter.format(draft.updatedAt)} · {draft.items.length} lines · {money(draft.total.toString())}</small></div>
               <div className="pos-held-actions">
                 <Link className="button-quiet" href={`/pos?draft=${encodeURIComponent(draft.id)}`}>Resume</Link>
-                {canManagePricing(membership.role) && <VoidSaleForm orderId={draft.id} number={draft.number} />}
+                {canOperate && <VoidSaleForm orderId={draft.id} number={draft.number} canManage={canManagePricing(membership.role)} />}
               </div>
             </article>
           ))}

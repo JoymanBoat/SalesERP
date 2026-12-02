@@ -7,12 +7,12 @@ import { OrganizationSwitcher } from "@/components/organization-switcher";
 import { RegisterSwitcher } from "@/components/register-switcher";
 import { StoreSwitcher } from "@/components/store-switcher";
 import { WorkspaceMutationContext } from "@/components/workspace-mutation-context";
-import { canManagePricing, getVisibleNotificationTypes } from "@/lib/permissions";
+import { canManagePricing, canManageSupplierInvoices, getVisibleNotificationTypes } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getOrganizationSubscription } from "@/lib/subscription-access";
 import { canUseSubscriptionFeature, subscriptionIsReadOnly, type SubscriptionFeature } from "@/lib/subscription-policy";
 
-type WorkspaceSection = "overview" | "products" | "inventory" | "customers" | "suppliers" | "purchasing" | "pos" | "promotions" | "gift-cards" | "register-shifts" | "reports" | "notifications" | "team" | "stores" | "registers" | "audit-logs" | "settings" | "subscription";
+type WorkspaceSection = "overview" | "products" | "inventory" | "customers" | "suppliers" | "purchasing" | "pos" | "promotions" | "gift-cards" | "register-shifts" | "reports" | "expenses" | "notifications" | "team" | "stores" | "registers" | "audit-logs" | "settings" | "subscription";
 
 export async function WorkspaceShell({
   children,
@@ -46,6 +46,7 @@ export async function WorkspaceShell({
       where: {
         organizationId,
         active: true,
+        ...(role === "WAREHOUSE_STAFF" ? { type: "WAREHOUSE" } : {}),
         ...(role === "OWNER" ? {} : { employeeAssignments: { some: { membershipId } } }),
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -58,7 +59,7 @@ export async function WorkspaceShell({
     orderBy: [{ createdAt: "asc" }, { organizationId: "asc" }],
     select: { organizationId: true, organization: { select: { name: true } } },
   });
-  const registers = await prisma.posRegister.findMany({
+  const registers = role === "WAREHOUSE_STAFF" ? [] : await prisma.posRegister.findMany({
     where: {
       organizationId,
       storeId,
@@ -70,7 +71,7 @@ export async function WorkspaceShell({
   });
   const savedRegisterId = (await cookies()).get("saleserp-register-id")?.value;
   const selectedRegisterId = registers.find(({ id }) => id === savedRegisterId)?.id ?? registers[0]?.id ?? null;
-  const unreadNotificationCount = stores.length > 0
+  const unreadNotificationCount = role !== "WAREHOUSE_STAFF" && stores.length > 0
     ? await prisma.inAppNotification.count({
         where: {
           organizationId,
@@ -95,15 +96,22 @@ export async function WorkspaceShell({
     ...(canManagePricing(role) ? [{ id: "gift-cards" as const, label: "Gift cards", href: "/gift-cards", feature: "giftCards" as const }] : []),
     { id: "register-shifts", label: "Register shifts", href: "/register-shifts", feature: "pos" },
     { id: "reports", label: "Reports", href: "/reports", feature: "reports" },
+    ...(canManageSupplierInvoices(role) ? [{ id: "expenses" as const, label: "Expenses", href: "/expenses" }] : []),
     { id: "notifications", label: unreadNotificationCount > 0 ? `Notifications (${unreadNotificationCount})` : "Notifications", href: "/notifications" },
     ...(role === "OWNER" ? [{ id: "team" as const, label: "Team", href: "/team" }] : []),
     ...(role === "OWNER" ? [{ id: "stores" as const, label: "Stores", href: "/stores" }] : []),
     ...(role === "OWNER" ? [{ id: "registers" as const, label: "POS registers", href: "/registers" }] : []),
     ...(role === "OWNER" ? [{ id: "audit-logs" as const, label: "Audit history", href: "/audit-logs" }] : []),
-    ...(canManagePricing(role) ? [{ id: "settings" as const, label: "Settings", href: "/settings" }] : []),
+    ...(canManageSupplierInvoices(role) ? [{ id: "settings" as const, label: "Settings", href: "/settings" }] : []),
     { id: "subscription", label: "Subscription", href: "/subscription" },
   ];
-  const visibleSections = sections.filter(({ feature }) => !feature || canUseSubscriptionFeature(subscription, feature, "view", now));
+  const roleSections = role === "WAREHOUSE_STAFF"
+    ? [
+        { id: "inventory" as const, label: "Inventory", href: "/inventory", feature: "inventory" as const },
+        { id: "purchasing" as const, label: "Supplier receiving", href: "/warehouse-receiving", feature: "purchasing" as const },
+      ]
+    : sections;
+  const visibleSections = roleSections.filter(({ feature }) => !feature || canUseSubscriptionFeature(subscription, feature, "view", now));
   const navigation = (
     <nav className="workspace-nav" aria-label="Main navigation">
       {visibleSections.map((section) => (
@@ -124,9 +132,9 @@ export async function WorkspaceShell({
     <WorkspaceMutationContext organizationId={organizationId}>
       <main className="workspace">
         <aside className="workspace-sidebar">
-          <a className="brand-lockup" href="/dashboard">
-            <span className="brand-symbol">K</span>
-            <span>Keta<span className="brand-light">Retail</span></span>
+          <a className="brand-lockup" href={role === "WAREHOUSE_STAFF" ? "/inventory" : "/dashboard"}>
+            <span className="brand-symbol">O</span>
+            <span>Omni<span className="brand-light">POS</span></span>
           </a>
           <div className="store-switcher">
             <span className="store-avatar">{organizationName.slice(0, 1).toUpperCase()}</span>
@@ -137,8 +145,8 @@ export async function WorkspaceShell({
             selectedOrganizationId={organizationId}
           />
           <StoreSwitcher stores={stores} selectedStoreId={storeId} />
-          <RegisterSwitcher registers={registers} selectedRegisterId={selectedRegisterId} />
-          {subscriptionIsReadOnly(subscription, now) && <p className="sidebar-subscription-notice">Subscription expired. Workspace changes are disabled. <a href="/subscription">View subscription</a></p>}
+          {role !== "WAREHOUSE_STAFF" && <RegisterSwitcher registers={registers} selectedRegisterId={selectedRegisterId} />}
+          {subscriptionIsReadOnly(subscription, now) && <p className="sidebar-subscription-notice">Subscription expired. Workspace changes are disabled. {role !== "WAREHOUSE_STAFF" && <a href="/subscription">View subscription</a>}</p>}
           <p className="sidebar-label">Workspace</p>
           <div className="desktop-workspace-nav">{navigation}</div>
           <details className="mobile-workspace-nav">

@@ -32,6 +32,7 @@ export type SaleTotals = {
   rates: TaxRates;
   total: string;
   lines: PricedSaleLine[];
+  customTaxes: Array<{ name: string; rate: string; amount: string }>;
 };
 
 export function findUniqueBarcodeMatch<T extends { barcode: string | null }>(products: T[], scannedBarcode: string) {
@@ -146,8 +147,7 @@ export function calculateSaleTotals(
   if (new Set(lines.map((line) => line.variantId)).size !== lines.length) {
     throw new RangeError("A sale cannot contain duplicate variant lines.");
   }
-  const rateBasisPoints = (["vat", "nhil", "getfund"] as const).map((component) => {
-    const input = taxRates[component];
+  const rateBasisPoints = [taxRates.vat, taxRates.nhil, taxRates.getfund, ...(taxRates.custom ?? []).map(({ rate }) => rate)].map((input) => {
     if (!/^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/.test(input)) {
       throw new RangeError("Tax rates must be between 0 and 100 percent.");
     }
@@ -155,8 +155,8 @@ export function calculateSaleTotals(
     if (basisPoints > 10_000n) throw new RangeError("Tax rates must be between 0 and 100 percent.");
     return basisPoints;
   });
-  const [vatBasisPoints, nhilBasisPoints, getfundBasisPoints] = rateBasisPoints;
-  if (vatBasisPoints + nhilBasisPoints + getfundBasisPoints > 10_000n) {
+  const [vatBasisPoints, nhilBasisPoints, getfundBasisPoints, ...customBasisPoints] = rateBasisPoints;
+  if (rateBasisPoints.reduce((total, rate) => total + rate, 0n) > 10_000n) {
     throw new RangeError("Combined tax rates cannot exceed 100 percent.");
   }
 
@@ -194,12 +194,14 @@ export function calculateSaleTotals(
     const vat = component(vatBasisPoints);
     const nhil = component(nhilBasisPoints);
     const getfund = component(getfundBasisPoints);
-    const lineTax = vat + nhil + getfund;
+    const customAmounts = customBasisPoints.map(component);
+    const lineTax = vat + nhil + getfund + customAmounts.reduce((sum, amount) => sum + amount, 0n);
     return {
       taxTreatment: treatment,
       vatAmount: vat,
       nhilAmount: nhil,
       getfundAmount: getfund,
+      customAmounts,
       variantId: line.variantId,
       quantity: line.quantity,
       unitPrice: line.unitPrice,
@@ -221,6 +223,11 @@ export function calculateSaleTotals(
     nhilTotal: sumOf("nhilAmount"),
     getfundTotal: sumOf("getfundAmount"),
     taxRate: sumTaxRates(taxRates),
+    customTaxes: (taxRates.custom ?? []).map((tax, index) => ({
+      name: tax.name,
+      rate: centsToAmount(customBasisPoints[index]),
+      amount: centsToAmount(pricedLines.reduce((sum, line) => sum + line.customAmounts[index], 0n)),
+    })),
     rates: { vat: centsToAmount(vatBasisPoints), nhil: centsToAmount(nhilBasisPoints), getfund: centsToAmount(getfundBasisPoints) },
     total: centsToAmount(totalCents),
     lines: pricedLines.map((line) => ({

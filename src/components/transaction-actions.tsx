@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 
 import { refundSale, returnSaleItems } from "@/app/pos/actions";
+import { requestPosApproval } from "@/app/pos/approvals/actions";
 
 const initialState = { status: "idle" as const, message: "" };
 
@@ -21,15 +22,17 @@ export function TransactionActions({
   refundedTotal,
   items,
   canManage,
+  canRequest,
 }: {
   orderId: string;
   orderTotal: string;
   refundedTotal: string;
   items: ReturnLine[];
   canManage: boolean;
+  canRequest: boolean;
 }) {
-  const [refundState, refundAction, refundPending] = useActionState(refundSale, initialState);
-  const [returnState, returnAction, returnPending] = useActionState(returnSaleItems, initialState);
+  const [refundState, refundAction, refundPending] = useActionState(canManage ? refundSale : requestPosApproval, initialState);
+  const [returnState, returnAction, returnPending] = useActionState(canManage ? returnSaleItems : requestPosApproval, initialState);
   const [refundKey, setRefundKey] = useState("");
   const [returnKey, setReturnKey] = useState("");
   const [returnLines, setReturnLines] = useState(items.map((item) => ({ itemId: item.itemId, quantity: 0, restock: false })));
@@ -40,15 +43,16 @@ export function TransactionActions({
     setReturnKey(crypto.randomUUID());
   }, []);
 
-  if (!canManage || remaining <= 0) return null;
+  if ((!canManage && !canRequest) || remaining <= 0) return null;
 
   const returnableItems = items.filter((item) => item.remaining > 0);
 
   return (
     <div className="transaction-actions">
       <details>
-        <summary>Issue cash refund</summary>
+        <summary>{canManage ? "Issue cash refund" : "Request refund"}</summary>
         <form action={refundAction} className="transaction-action-form">
+          {!canManage && <input type="hidden" name="type" value="REFUND" />}
           <input type="hidden" name="orderId" value={orderId} />
           <input type="hidden" name="idempotencyKey" value={refundKey} />
           <label>Amount to refund (up to {remaining.toFixed(2)})
@@ -58,14 +62,15 @@ export function TransactionActions({
             <input name="reason" type="text" minLength={3} maxLength={160} required placeholder="Refund reason" />
           </label>
           {refundState.message && <span className={refundState.status === "error" ? "inline-error" : "inline-success"} role={refundState.status === "error" ? "alert" : "status"}>{refundState.message}</span>}
-          <button className="button-quiet" type="submit" disabled={refundPending || !refundKey}>{refundPending ? "Recording..." : "Record cash refund"}</button>
+          <button className="button-quiet" type="submit" disabled={refundPending || !refundKey || (!canManage && refundState.status === "success")}>{refundPending ? "Saving..." : canManage ? "Record cash refund" : "Request refund approval"}</button>
         </form>
       </details>
 
       {returnableItems.length > 0 && (
         <details>
-          <summary>Return sale items</summary>
+          <summary>{canManage ? "Return sale items" : "Request item return"}</summary>
           <form action={returnAction} className="transaction-action-form">
+            {!canManage && <input type="hidden" name="type" value="RETURN" />}
             <input type="hidden" name="orderId" value={orderId} />
             <input type="hidden" name="idempotencyKey" value={returnKey} />
             <input type="hidden" name="lines" value={JSON.stringify(returnLines.filter((line) => line.quantity > 0))} />
@@ -89,7 +94,7 @@ export function TransactionActions({
               <input name="reason" type="text" minLength={3} maxLength={160} required placeholder="Reason for return" />
             </label>
             {returnState.message && <span className={returnState.status === "error" ? "inline-error" : "inline-success"} role={returnState.status === "error" ? "alert" : "status"}>{returnState.message}</span>}
-            <button className="button-quiet" type="submit" disabled={returnPending || !returnKey || returnLines.every((line) => line.quantity < 1)}>{returnPending ? "Recording..." : "Return items and refund"}</button>
+            <button className="button-quiet" type="submit" disabled={returnPending || !returnKey || (!canManage && returnState.status === "success") || returnLines.every((line) => line.quantity < 1)}>{returnPending ? "Saving..." : canManage ? "Return items and refund" : "Request return approval"}</button>
           </form>
         </details>
       )}

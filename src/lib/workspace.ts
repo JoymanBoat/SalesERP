@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import type { MembershipRole } from "@prisma/client";
+import { MembershipRole } from "@prisma/client";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +18,7 @@ export async function hasWorkspaceMembership(userId: string) {
 
 type WorkspaceOptions = {
   allowedRoles?: MembershipRole[];
+  allowWarehouseStaff?: boolean;
   feature?: SubscriptionFeature;
   organizationId?: string;
   operation: "view" | "change";
@@ -67,16 +68,20 @@ export async function getWorkspace(options: WorkspaceOptions) {
     });
   }
   if (!membership) redirect("/register");
-  if (options.allowedRoles && !options.allowedRoles.includes(membership.role)) redirect("/dashboard?denied=1");
+  const isWarehouseStaff = membership.role === MembershipRole.WAREHOUSE_STAFF;
+  if (isWarehouseStaff && !options.allowWarehouseStaff) redirect("/inventory?denied=1");
+  if (options.allowedRoles && !options.allowedRoles.includes(membership.role)) {
+    redirect(isWarehouseStaff ? "/inventory?denied=1" : "/dashboard?denied=1");
+  }
 
   const subscription = await getOrganizationSubscription(prisma, membership.organizationId);
   const now = new Date();
   if (options.operation === "change" && subscriptionIsReadOnly(subscription, now)) {
-    redirect("/subscription?reason=expired");
+    redirect(isWarehouseStaff ? "/store-access?reason=warehouse-subscription" : "/subscription?reason=expired");
   }
 
   if (options.feature && !canUseSubscriptionFeature(subscription, options.feature, options.operation, now)) {
-    redirect(`/subscription?reason=feature&feature=${options.feature}`);
+    redirect(isWarehouseStaff ? "/store-access?reason=warehouse-subscription" : `/subscription?reason=feature&feature=${options.feature}`);
   }
 
   const activeStores = getAccessibleStores(
@@ -86,7 +91,7 @@ export async function getWorkspace(options: WorkspaceOptions) {
   );
   const store = activeStores.find((candidate) => candidate.id === selectedStoreId) ?? activeStores[0];
   if (!store) redirect("/store-access");
-  const registers = await prisma.posRegister.findMany({
+  const registers = isWarehouseStaff ? [] : await prisma.posRegister.findMany({
     where: {
       organizationId: membership.organizationId,
       storeId: store.id,

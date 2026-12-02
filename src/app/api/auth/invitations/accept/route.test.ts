@@ -105,6 +105,47 @@ describe("POST /api/auth/invitations/accept", () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it("rejects warehouse invitations if location or register access changed", async () => {
+    findLockedInvitation.mockResolvedValue({
+      id: "invite-1", organizationId: "org-1", invitedById: "owner-1",
+      email: "employee@example.com", role: "WAREHOUSE_STAFF",
+      storeIds: ["store-1"], registerIds: ["register-1"],
+    });
+    expect((await POST(request())).status).toBe(409);
+    expect(createUser).not.toHaveBeenCalled();
+
+    findLockedInvitation.mockResolvedValue({
+      id: "invite-1", organizationId: "org-1", invitedById: "owner-1",
+      email: "employee@example.com", role: "WAREHOUSE_STAFF",
+      storeIds: ["store-1"], registerIds: [],
+    });
+    findStores.mockResolvedValue([]);
+    expect((await POST(request())).status).toBe(409);
+    expect(findStores).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ type: "WAREHOUSE", active: true }),
+    }));
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it("accepts a warehouse invitation only for active warehouses without registers", async () => {
+    findLockedInvitation.mockResolvedValue({
+      id: "invite-1", organizationId: "org-1", invitedById: "owner-1",
+      email: "employee@example.com", role: "WAREHOUSE_STAFF",
+      storeIds: ["store-1"], registerIds: [],
+    });
+    findRegisters.mockResolvedValue([]);
+    const response = await POST(request());
+    expect(response.status).toBe(201);
+    expect(findStores).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ type: "WAREHOUSE", active: true }),
+    }));
+    expect(createMembership).toHaveBeenCalledWith({
+      data: { organizationId: "org-1", userId: "user-1", role: "WAREHOUSE_STAFF" },
+      select: { id: true },
+    });
+    expect(createRegisterAssignments).not.toHaveBeenCalled();
+  });
+
   it("creates the account, scoped membership, assignments, and audit entry atomically", async () => {
     const response = await POST(request());
 

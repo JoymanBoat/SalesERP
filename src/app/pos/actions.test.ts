@@ -11,6 +11,8 @@ const {
   giftCardUpdateMany,
   giftCardTransactionCreate,
   getWorkspace,
+  locationAccess,
+  findRegister,
   inventoryUpdateMany,
   movementCreate,
   orderUpdate,
@@ -29,6 +31,7 @@ const {
   inventoryUpdate,
   taxRateFindMany,
   taxRateUpsert,
+  customTaxFindMany,
   orderAggregate,
   orderCreate,
 } = vi.hoisted(() => ({
@@ -42,6 +45,8 @@ const {
   giftCardUpdateMany: vi.fn(),
   giftCardTransactionCreate: vi.fn(),
   getWorkspace: vi.fn(),
+  locationAccess: vi.fn(),
+  findRegister: vi.fn(),
   inventoryUpdateMany: vi.fn(),
   movementCreate: vi.fn(),
   orderUpdate: vi.fn(),
@@ -60,6 +65,7 @@ const {
   inventoryUpdate: vi.fn(),
   taxRateFindMany: vi.fn(),
   taxRateUpsert: vi.fn(),
+  customTaxFindMany: vi.fn(),
   orderAggregate: vi.fn(),
   orderCreate: vi.fn(),
 }));
@@ -73,6 +79,7 @@ vi.mock("@/lib/workspace", () => ({
   getMutationWorkspace: (_formData: FormData, options: unknown) => getWorkspace(options),
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("@/lib/location-access", () => ({ getCurrentLocationAccess: locationAccess }));
 
 import { MembershipRole, OrderStatus, Prisma } from "@prisma/client";
 import { checkoutCash, refundSale, returnSaleItems, saveSaleDraft, updateTaxSettings, voidSale } from "./actions";
@@ -189,16 +196,21 @@ function setupCheckout() {
   inventoryUpdate.mockResolvedValue({});
   orderUpdate.mockResolvedValue({});
   taxRateFindMany.mockResolvedValue([]);
+  customTaxFindMany.mockResolvedValue([]);
   taxRateUpsert.mockResolvedValue({});
   orderAggregate.mockResolvedValue({ _max: { number: 6 } });
   orderCreate.mockResolvedValue({ id: orderId, number: 7, updatedAt: new Date("2026-11-06T00:00:00.000Z") });
   auditCreate.mockResolvedValue({});
   queryRaw.mockResolvedValue([]);
+  locationAccess.mockResolvedValue({ member: { role: MembershipRole.OWNER } });
+  findRegister.mockResolvedValue({ id: "register-1" });
 
   transaction.mockImplementation(async (callback) => callback({
     $queryRaw: queryRaw,
+    posRegister: { findFirst: findRegister },
     order: { findFirst: findOrder, update: orderUpdate, aggregate: orderAggregate, create: orderCreate },
     taxRateSetting: { findMany: taxRateFindMany, upsert: taxRateUpsert },
+    customTaxSetting: { findMany: customTaxFindMany },
     productVariant: { findMany: findVariants },
     registerShift: { findFirst: findShift },
     inventoryReservation: { findMany: findReservations, deleteMany: reservationDeleteMany },
@@ -478,10 +490,23 @@ describe("saveSaleDraft tax snapshots", () => {
       vatRate: "15.00", nhilRate: "2.50", getfundRate: "2.50", taxRate: "20.00",
       vatTotal: "15.00", nhilTotal: "2.50", getfundTotal: "2.50", taxTotal: "20.00", total: "170.00",
     });
+
     expect(data.items.create.map((item: { taxTreatment: string; taxAmount: string }) => [item.taxTreatment, item.taxAmount])).toEqual([
       ["STANDARD", "20.00"],
       ["EXEMPT", "0.00"],
     ]);
+  });
+
+  it("saves active additional tax snapshots together with draft totals", async () => {
+    customTaxFindMany.mockResolvedValue([
+      { id: "tax-1", name: "Levy", rate: new Prisma.Decimal("2.50"), effectiveFrom: new Date("2000-01-01T00:00:00Z"), endsBefore: null },
+      { id: "tax-2", name: "Old", rate: new Prisma.Decimal("3"), effectiveFrom: new Date("2000-01-01T00:00:00Z"), endsBefore: new Date("2001-01-01T00:00:00Z") },
+    ]);
+    expect((await saveSaleDraft(previousState, newDraftForm())).status).toBe("success");
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data.customTaxes.create).toEqual([{ name: "Levy", rate: "2.50", amount: "2.50" }]);
+    expect(data).toMatchObject({ taxTotal: "2.50", taxRate: "2.50", total: "152.50" });
+    expect(data.items.create.map((item: { taxAmount: string }) => item.taxAmount)).toEqual(["2.50", "0.00"]);
   });
 });
 

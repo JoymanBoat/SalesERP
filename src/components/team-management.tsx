@@ -19,6 +19,7 @@ const employeeRoles = [
   ["INVENTORY_MANAGER", "Inventory manager"],
   ["ACCOUNTANT", "Accountant"],
   ["CUSTOMER_SUPPORT", "Customer support"],
+  ["WAREHOUSE_STAFF", "Warehouse staff"],
 ] as const;
 
 function RoleForm({
@@ -70,7 +71,7 @@ function StoreAssignmentForm({
 }: {
   membershipId: string;
   assignedStoreIds: string[];
-  stores: Array<{ id: string; name: string; code: string }>;
+  stores: Array<{ id: string; name: string; code: string; type: string }>;
 }) {
   const [state, action, pending] = useActionState(updateOrganizationMemberStores, initialState);
 
@@ -87,7 +88,7 @@ function StoreAssignmentForm({
               value={store.id}
               defaultChecked={assignedStoreIds.includes(store.id)}
             />
-            {store.name} <span>{store.code}</span>
+            {store.name} <span>{store.code} · {store.type === "WAREHOUSE" ? "Warehouse" : "Shop"}</span>
           </label>
         ))}
       </fieldset>
@@ -148,7 +149,7 @@ export function TeamManagement({
     assignedRegisterIds: string[];
   }>;
   currentMembershipId: string;
-  stores: Array<{ id: string; name: string; code: string }>;
+  stores: Array<{ id: string; name: string; code: string; type: string }>;
   registers: Array<{ id: string; name: string; code: string; storeId: string; store: { name: string } }>;
 }) {
   const [state, action, pending] = useActionState(addOrganizationMember, initialState);
@@ -184,11 +185,12 @@ export function TeamManagement({
             {stores.map((store) => (
               <label key={store.id}>
                 <input type="checkbox" name="storeIds" value={store.id} defaultChecked={stores.length === 1} />
-                {store.name} <span>{store.code}</span>
+                {store.name} <span>{store.code} · {store.type === "WAREHOUSE" ? "Warehouse" : "Shop"}</span>
               </label>
             ))}
             {stores.length === 0 && <span>No active stores are available.</span>}
           </fieldset>
+          <p className="field-hint">Warehouse staff can be assigned only active warehouses and no POS registers.</p>
           <fieldset className="team-add-stores">
             <legend>POS register access</legend>
             {registers.map((register) => (
@@ -223,11 +225,12 @@ export function TeamManagement({
             {stores.map((store) => (
               <label key={store.id}>
                 <input type="checkbox" name="storeIds" value={store.id} defaultChecked={stores.length === 1} />
-                {store.name} <span>{store.code}</span>
+                {store.name} <span>{store.code} · {store.type === "WAREHOUSE" ? "Warehouse" : "Shop"}</span>
               </label>
             ))}
             {stores.length === 0 && <span>No active stores are available.</span>}
           </fieldset>
+          <p className="field-hint">Warehouse staff can be assigned only active warehouses and no POS registers.</p>
           <fieldset className="team-add-stores">
             <legend>POS register access</legend>
             {registers.map((register) => (

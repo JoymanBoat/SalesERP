@@ -15,6 +15,7 @@ export async function updatePackage(_previous: PackageActionState, formData: For
     revision: formData.get("revision"),
     features: formData.getAll("features"),
     maxStores: formData.get("maxStores"),
+    maxWarehouses: formData.get("maxWarehouses"),
     maxStaff: formData.get("maxStaff"),
     monthlyPrice: formData.get("monthlyPrice"),
     annualPrice: formData.get("annualPrice"),

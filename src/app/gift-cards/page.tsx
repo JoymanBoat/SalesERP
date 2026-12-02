@@ -113,6 +113,7 @@ export default async function GiftCardsPage({
           <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Gift cards</p>
           <h1>Stored-value gift cards</h1>
           <p className="header-note">Issue and manage GHS gift cards redeemable at your business's POS registers.</p>
+          <Link className="report-export-link workspace-back-link" href="/pos">Back to point of sale</Link>
         </div>
         <div className="header-store">
           {activeCardCount} active

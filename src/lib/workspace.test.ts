@@ -58,6 +58,25 @@ describe("workspace subscription access", () => {
     expect(workspace.store.id).toBe("store-1");
   });
 
+  it("requires explicit warehouse-staff access for workspace views and mutations", async () => {
+    mocks.membership.mockResolvedValue({
+      id: "membership-1", organizationId: "org-1", userId: "user-1", role: "WAREHOUSE_STAFF",
+      storeAssignments: [{ storeId: "warehouse-1" }],
+      organization: { id: "org-1", name: "Shop", stores: [{ id: "warehouse-1", active: true, type: "WAREHOUSE" }] },
+    });
+    const formData = new FormData();
+    formData.set("workspaceOrganizationId", "org-1");
+
+    await expect(getWorkspace({ feature: "inventory", operation: "view" }))
+      .rejects.toThrow("REDIRECT:/inventory?denied=1");
+    await expect(getMutationWorkspace(formData, { feature: "inventory", operation: "change" }))
+      .rejects.toThrow("REDIRECT:/inventory?denied=1");
+    expect(mocks.subscription).not.toHaveBeenCalled();
+    await expect(getWorkspace({ allowWarehouseStaff: true, feature: "inventory", operation: "view" }))
+      .resolves.toMatchObject({ store: { id: "warehouse-1" } });
+    expect(mocks.registers).not.toHaveBeenCalled();
+  });
+
   it("blocks viewing features excluded from a paid plan", async () => {
     mocks.subscription.mockResolvedValue(subscriptionRecord);
     await expect(getWorkspace({ feature: "reports", operation: "view" }))

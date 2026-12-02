@@ -22,7 +22,7 @@ export default async function TeamPage() {
     prisma.store.findMany({
       where: { organizationId: organization.id, active: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, code: true },
+      select: { id: true, name: true, code: true, type: true },
     }),
     prisma.posRegister.findMany({
       where: { organizationId: organization.id, active: true, store: { active: true } },

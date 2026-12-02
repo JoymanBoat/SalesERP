@@ -20,6 +20,7 @@ function packageForm() {
   form.append("features", "pos");
   form.append("features", "inventory");
   form.set("maxStores", "1");
+  form.set("maxWarehouses", "1");
   form.set("maxStaff", "2");
   form.set("monthlyPrice", "30.50");
   form.set("annualPrice", "");
@@ -39,11 +40,11 @@ describe("package configuration", () => {
     expect(await updatePackage({ status: "idle", message: "" }, packageForm())).toMatchObject({ status: "success" });
     expect(update).toHaveBeenCalledWith({
       where: { id: "starter", revision: 0 },
-      data: { features: ["pos", "inventory"], maxStores: 1, maxStaff: 2, monthlyPrice: "30.50", annualPrice: null, revision: { increment: 1 } },
+      data: { features: ["pos", "inventory"], maxStores: 1, maxWarehouses: 1, maxStaff: 2, monthlyPrice: "30.50", annualPrice: null, revision: { increment: 1 } },
     });
     expect(audit).toHaveBeenCalledWith({ data: {
       actorId: "admin-1", action: "subscription_package.updated",
-      details: { packageId: "starter", features: ["pos", "inventory"], maxStores: 1, maxStaff: 2, monthlyPrice: "30.50", annualPrice: null },
+      details: { packageId: "starter", features: ["pos", "inventory"], maxStores: 1, maxWarehouses: 1, maxStaff: 2, monthlyPrice: "30.50", annualPrice: null },
     } });
     expect(revalidate).toHaveBeenCalledWith("/platform/packages");
   });
@@ -69,7 +70,7 @@ describe("package configuration", () => {
   });
 
   it("rejects unknown and duplicate features and invalid limits", async () => {
-    for (const [field, value] of [["features", "unknown"], ["features", "pos"], ["maxStores", "0"], ["annualPrice", "1.234"]]) {
+    for (const [field, value] of [["features", "unknown"], ["features", "pos"], ["maxStores", "0"], ["maxWarehouses", "0"], ["annualPrice", "1.234"]]) {
       const form = packageForm();
       form.append(field, value);
       if (field !== "features") form.set(field, value);

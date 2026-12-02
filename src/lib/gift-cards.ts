@@ -11,7 +11,7 @@ export function normalizeGiftCardCode(code: string) {
 export function hashGiftCardCode(code: string) {
   const normalized = normalizeGiftCardCode(code);
   if (!/^KR[A-F0-9]{24}$/.test(normalized)) {
-    throw new RangeError("Enter a valid Keta Retail gift card code.");
+    throw new RangeError("Enter a valid OmniPOS gift card code.");
   }
   return createHash("sha256").update(normalized).digest("hex");
 }

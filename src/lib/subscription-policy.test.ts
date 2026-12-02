@@ -15,7 +15,7 @@ const beforeExpiry = new Date(expiry.getTime() - 1);
 const starter: Subscription = {
   kind: "paid",
   expiresAt: expiry,
-  package: { name: "Starter", features: ["pos", "inventory", "customers"], maxStores: 1, maxStaff: 2 },
+  package: { name: "Starter", features: ["pos", "inventory", "customers"], maxStores: 1, maxWarehouses: 1, maxStaff: 2 },
 };
 
 describe("subscription policy", () => {
@@ -50,6 +50,10 @@ describe("subscription policy", () => {
     expect(subscriptionLimitReached(starter, "stores", 0, beforeExpiry)).toBe(false);
     expect(subscriptionLimitReached(starter, "stores", 1, beforeExpiry)).toBe(true);
     expect(subscriptionLimitReached(starter, "staff", 2, beforeExpiry)).toBe(true);
+    expect(subscriptionLimitReached(starter, "warehouses", 0, beforeExpiry)).toBe(false);
+    expect(subscriptionLimitReached(starter, "warehouses", 1, beforeExpiry)).toBe(true);
+    const unlimited: Subscription = { ...starter, package: { ...starter.package, maxWarehouses: null } };
+    expect(subscriptionLimitReached(unlimited, "warehouses", 100, beforeExpiry)).toBe(false);
   });
 
   it("allows viewing historical data but blocks changes after expiry", () => {

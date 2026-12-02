@@ -20,6 +20,7 @@ export const packageConfigurationSchema = z.object({
     "Each feature can only be selected once.",
   ),
   maxStores: limit,
+  maxWarehouses: limit,
   maxStaff: limit,
   monthlyPrice: price,
   annualPrice: price,

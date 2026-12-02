@@ -473,6 +473,7 @@ export function PosTerminal({
               <div><dt>VAT ({totals.rates.vat}%)</dt><dd>{formatGhanaCedis(totals.vatTotal)}</dd></div>
               <div><dt>NHIL ({totals.rates.nhil}%)</dt><dd>{formatGhanaCedis(totals.nhilTotal)}</dd></div>
               <div><dt>GETFund ({totals.rates.getfund}%)</dt><dd>{formatGhanaCedis(totals.getfundTotal)}</dd></div>
+              {totals.customTaxes.map((tax, index) => <div key={index}><dt>{tax.name} ({tax.rate}%)</dt><dd>{formatGhanaCedis(tax.amount)}</dd></div>)}
               <div><dt>Total tax</dt><dd>{formatGhanaCedis(totals.taxTotal)}</dd></div>
               {selectedCustomer && totals.total && <div><dt>Points earned on payment</dt><dd>{loyaltyPointsEarned(totals.total)}</dd></div>}
               <div className="pos-total-due"><dt>Total due</dt><dd>{formatGhanaCedis(totals.total)}</dd></div>

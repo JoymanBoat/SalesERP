@@ -22,7 +22,7 @@ export default async function PlatformPackagesPage() {
           <div className="platform-panel-heading"><div><p className="platform-eyebrow">PACKAGE</p><h2>{item.name}</h2><p>Prices are provisional until you set them.</p></div></div>
           <PackageForm key={`${item.id}-${item.revision}`} packageInfo={{
             id: item.id, name: item.name, revision: item.revision,
-            features: item.features, maxStores: item.maxStores, maxStaff: item.maxStaff,
+            features: item.features, maxStores: item.maxStores, maxWarehouses: item.maxWarehouses, maxStaff: item.maxStaff,
             monthlyPrice: item.monthlyPrice?.toFixed(2) ?? null, annualPrice: item.annualPrice?.toFixed(2) ?? null,
           }} />
         </section>)}

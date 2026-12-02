@@ -51,13 +51,13 @@ export async function sendEmailVerification(user: { id: string; email: string })
     url.search = new URLSearchParams({ token }).toString();
     await sendEmail({
       to: user.email,
-      subject: "Verify your Keta Retail email address",
+      subject: "Verify your OmniPOS email address",
       text: [
         "Confirm that this email address belongs to you.",
         "",
         `Use this link within 24 hours: ${url.toString()}`,
         "",
-        "If you did not create a Keta Retail account, you can ignore this email.",
+        "If you did not create an OmniPOS account, you can ignore this email.",
       ].join("\n"),
     });
   } catch (error) {

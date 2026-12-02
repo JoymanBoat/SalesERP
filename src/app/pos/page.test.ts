@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => ({
     taxRateSetting: { findMany: vi.fn().mockResolvedValue([
       { component: TaxComponent.VAT, rate: new Prisma.Decimal("15"), effectiveFrom: new Date("2020-01-01T00:00:00Z") },
     ]) },
+    customTaxSetting: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 vi.mock("@/components/workspace-shell", () => ({
@@ -46,7 +47,7 @@ describe("Point of sale page", () => {
     expect(markup).not.toContain("Tax setup");
     expect(markup).not.toContain("Save tax rates");
     expect(terminal).toHaveBeenCalledWith(expect.objectContaining({
-      taxRates: { vat: "15.00", nhil: "0.00", getfund: "0.00" },
+      taxRates: { vat: "15.00", nhil: "0.00", getfund: "0.00", custom: [] },
     }));
   });
 });

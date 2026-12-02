@@ -1,4 +1,4 @@
-import { MembershipRole } from "@prisma/client";
+import { LocationType, MembershipRole } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { canManageStores } from "./permissions";
@@ -19,6 +19,7 @@ describe("store setup validation and access", () => {
       name: "  Osu Branch ",
       code: " osu-1 ",
       address: " Oxford Street, Accra ",
+      type: "SHOP",
     });
 
     expect(result.success).toBe(true);
@@ -27,6 +28,7 @@ describe("store setup validation and access", () => {
         name: "Osu Branch",
         code: "OSU-1",
         address: "Oxford Street, Accra",
+        type: "SHOP",
       });
     }
     expect(storeCreateSchema.safeParse({
@@ -75,12 +77,14 @@ describe("store setup validation and access", () => {
 
   it("limits staff to assigned active stores while owners can access every active store", () => {
     const activeStores = [
-      { id: "store-1", name: "Accra" },
-      { id: "store-2", name: "Tema" },
+      { id: "store-1", name: "Accra", type: LocationType.SHOP },
+      { id: "store-2", name: "Tema", type: LocationType.WAREHOUSE },
     ];
 
     expect(getAccessibleStores(MembershipRole.CASHIER, activeStores, ["store-2"])).toEqual([activeStores[1]]);
     expect(getAccessibleStores(MembershipRole.CASHIER, activeStores, [])).toEqual([]);
     expect(getAccessibleStores(MembershipRole.OWNER, activeStores, [])).toEqual(activeStores);
+    expect(getAccessibleStores(MembershipRole.WAREHOUSE_STAFF, activeStores, ["store-1", "store-2"])).toEqual([activeStores[1]]);
+    expect(getAccessibleStores(MembershipRole.WAREHOUSE_STAFF, activeStores, ["store-1"])).toEqual([]);
   });
 });

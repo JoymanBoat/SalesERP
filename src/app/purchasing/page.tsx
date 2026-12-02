@@ -387,6 +387,7 @@ export default async function PurchasingPage({
               }}
               organizationName={organization.name}
               currency={organization.currency}
+              storeId={store.id}
               canReceive={canManage}
               canManageInvoices={canManageInvoices}
             />

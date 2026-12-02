@@ -1,4 +1,5 @@
-import { InventoryMovementType, Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { InventoryMovementType, MembershipRole, Prisma } from "@prisma/client";
 import Link from "next/link";
 
 import { InventoryAdjustmentForm } from "@/components/inventory-adjustment-form";
@@ -6,8 +7,10 @@ import { InventoryCountForm } from "@/components/inventory-count-form";
 import { InventoryDamageForm } from "@/components/inventory-damage-form";
 import { InventoryReorderPointForm } from "@/components/inventory-reorder-point-form";
 import { InventoryTransferForm } from "@/components/inventory-transfer-form";
+import { InventoryShipmentSettlementForm } from "@/components/inventory-shipment-settlement-form";
+import { StockRequestDecisionForm, StockRequestForm } from "@/components/stock-approval-forms";
 import { WorkspaceShell } from "@/components/workspace-shell";
-import { canManageCatalog, canManageSuppliers } from "@/lib/permissions";
+import { canManageCatalog, canManagePricing, canManageSuppliers } from "@/lib/permissions";
 import { getPageCount, parsePage } from "@/lib/pagination";
 import { quantityToReachReorderPoint } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
@@ -19,11 +22,15 @@ const movementPageSize = 20;
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string; movementQ?: string; movementPage?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string; movementQ?: string; movementPage?: string; shipmentPage?: string; approvalPage?: string }>;
 }) {
-  const { session, membership, organization, store } = await getWorkspace({ feature: "inventory", operation: "view" });
-  const { q = "", status: rawStatus, page: rawPage, movementQ = "", movementPage: rawMovementPage } = await searchParams;
+  const { session, membership, organization, store } = await getWorkspace({ allowWarehouseStaff: true, feature: "inventory", operation: "view" });
+  const { q = "", status: rawStatus, page: rawPage, movementQ = "", movementPage: rawMovementPage, shipmentPage: rawShipmentPage, approvalPage: rawApprovalPage } = await searchParams;
   const canAdjust = canManageCatalog(membership.role);
+  const canRequest = membership.role === MembershipRole.WAREHOUSE_STAFF && store.type === "WAREHOUSE";
+  const canRequestDamage = membership.role === MembershipRole.INVENTORY_MANAGER;
+  const canReview = canManagePricing(membership.role) || (canAdjust && store.type === "WAREHOUSE");
+  const canTransfer = canAdjust || (membership.role === MembershipRole.WAREHOUSE_STAFF && store.type === "WAREHOUSE");
   const canCreatePurchaseOrder = canManageSuppliers(membership.role);
   const query = q.trim().slice(0, 80);
   const status = rawStatus === "low" || rawStatus === "out" ? rawStatus : "all";
@@ -109,7 +116,7 @@ export default async function InventoryPage({
       where: { organizationId: organization.id, storeId: store.id, type: InventoryMovementType.RECEIPT },
     }),
   ]);
-  const [transferStores, transfers] = await Promise.all([
+  const [transferStores, transfers, recentShipments] = await Promise.all([
     prisma.store.findMany({
       where: { organizationId: organization.id, active: true, id: { not: store.id } },
       select: { id: true, name: true },
@@ -126,7 +133,53 @@ export default async function InventoryPage({
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
     }),
+    canTransfer
+      ? prisma.stockShipment.findMany({
+        where: { organizationId: organization.id, OR: [{ fromStoreId: store.id }, { toStoreId: store.id }] },
+        include: {
+          fromStore: { select: { name: true } },
+          toStore: { select: { name: true } },
+          items: { include: { variant: { include: { product: { select: { name: true } } } } } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 20,
+      })
+      : Promise.resolve([]),
   ]);
+  const shipmentWhere = Prisma.sql`
+    shipment."organizationId" = ${organization.id}
+    AND (shipment."fromStoreId" = ${store.id} OR shipment."toStoreId" = ${store.id})
+    AND EXISTS (
+      SELECT 1 FROM "StockShipmentItem" item
+      WHERE item."shipmentId" = shipment."id"
+        AND item."receivedQuantity"::bigint + item."lostQuantity"::bigint < item."quantity"
+    )
+  `;
+  const shipmentCounts = canTransfer
+    ? await prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "StockShipment" shipment WHERE ${shipmentWhere}`)
+    : [];
+  const shipmentCount = Number(shipmentCounts[0]?.count ?? 0n);
+  const shipmentPageCount = getPageCount(shipmentCount, 20);
+  const shipmentPage = Math.min(parsePage(rawShipmentPage), shipmentPageCount);
+  const shipmentIds = canTransfer
+    ? await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT shipment."id" FROM "StockShipment" shipment
+      WHERE ${shipmentWhere}
+      ORDER BY shipment."createdAt" DESC, shipment."id" DESC
+      LIMIT 20 OFFSET ${(shipmentPage - 1) * 20}
+    `)
+    : [];
+  const shipments = shipmentIds.length
+    ? await prisma.stockShipment.findMany({
+      where: { organizationId: organization.id, id: { in: shipmentIds.map(({ id }) => id) } },
+      include: {
+        fromStore: { select: { name: true } },
+        toStore: { select: { name: true } },
+        items: { include: { variant: { include: { product: { select: { name: true } } } } } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    })
+    : [];
   const pageCount = getPageCount(levelCount, pageSize);
   const page = Math.min(parsePage(rawPage), pageCount);
   const movementPageCount = getPageCount(movementCount, movementPageSize);
@@ -150,6 +203,23 @@ export default async function InventoryPage({
     skip: (page - 1) * pageSize,
     take: pageSize,
   });
+  const approvalWhere: Prisma.StockApprovalRequestWhereInput = {
+    organizationId: organization.id, storeId: store.id,
+    ...(canReview ? { OR: [
+      { status: "PENDING", ...(canManagePricing(membership.role) ? {} : { type: { not: "DAMAGE" as const } }) },
+      ...(canRequestDamage ? [{ requestedById: membership.userId, type: "DAMAGE" as const }] : []),
+    ] } : { requestedById: membership.userId }),
+  };
+  const approvalCount = canReview || canRequest || canRequestDamage ? await prisma.stockApprovalRequest.count({ where: approvalWhere }) : 0;
+  const approvalPageCount = getPageCount(approvalCount, 20);
+  const approvalPage = Math.min(parsePage(rawApprovalPage), approvalPageCount);
+  const approvalRequests = canReview || canRequest || canRequestDamage ? await prisma.stockApprovalRequest.findMany({
+    where: approvalWhere,
+    include: { variant: { include: { product: { select: { name: true } } } }, requestedBy: { select: { name: true, email: true } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (approvalPage - 1) * 20,
+    take: 20,
+  }) : [];
   // The transfer form lists only the variants on this page so the payload stays bounded for large catalogs.
   const availableTransferVariants = levels.map((level) => ({
     id: level.variantId,
@@ -188,6 +258,27 @@ export default async function InventoryPage({
     if (target > 1) params.set("movementPage", String(target));
     return `/inventory?${params.toString()}`;
   };
+  const shipmentHref = (target: number) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (status !== "all") params.set("status", status);
+    if (page > 1) params.set("page", String(page));
+    if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementPage > 1) params.set("movementPage", String(movementPage));
+    if (target > 1) params.set("shipmentPage", String(target));
+    return `/inventory${params.size ? `?${params.toString()}` : ""}`;
+  };
+  const approvalHref = (target: number) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (status !== "all") params.set("status", status);
+    if (page > 1) params.set("page", String(page));
+    if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementPage > 1) params.set("movementPage", String(movementPage));
+    if (shipmentPage > 1) params.set("shipmentPage", String(shipmentPage));
+    if (target > 1) params.set("approvalPage", String(target));
+    return `/inventory${params.size ? `?${params.toString()}` : ""}#stock-requests`;
+  };
   const rangeStart = levelCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const rangeEnd = Math.min(page * pageSize, levelCount);
   const movementRangeStart = movementCount === 0 ? 0 : (movementPage - 1) * movementPageSize + 1;
@@ -207,7 +298,7 @@ export default async function InventoryPage({
     >
       <header className="workspace-header">
         <div>
-          <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Inventory</p>
+          <p className="breadcrumbs">{membership.role === MembershipRole.WAREHOUSE_STAFF ? "Warehouse" : <Link href="/dashboard">Workspace</Link>} / Inventory</p>
           <h1>Inventory control</h1>
           <p className="header-note">Stock levels and traceable adjustments for {store.name}.</p>
         </div>
@@ -230,7 +321,7 @@ export default async function InventoryPage({
         <div className="panel-title-row">
           <div><h2>Stock by product</h2><p>Quantity changes are recorded with an audit trail.</p></div>
           <div className="inventory-table-actions">
-            <a className="report-export-link" href={exportHref}>Export CSV</a>
+            {membership.role !== MembershipRole.WAREHOUSE_STAFF && <a className="report-export-link" href={exportHref}>Export CSV</a>}
             <span className="table-count">{rangeStart}–{rangeEnd} of {levelCount.toLocaleString("en-GH")}</span>
           </div>
         </div>
@@ -250,7 +341,7 @@ export default async function InventoryPage({
         </form>
         <div className="table-scroll">
           <table className="data-table operational-table">
-            <thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder point</th><th>To reorder point</th><th>Updated</th>{canAdjust && <th>Stock actions</th>}</tr></thead>
+            <thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder point</th><th>To reorder point</th><th>Updated</th>{(canAdjust || canRequest) && <th>Stock actions</th>}</tr></thead>
             <tbody>
               {levels.map((level) => {
                 const lowStock = level.quantity <= level.reorderPoint;
@@ -269,7 +360,7 @@ export default async function InventoryPage({
                     {canAdjust && <td>
                       <InventoryAdjustmentForm key={level.id} variantId={level.variantId} />
                       <InventoryCountForm variantId={level.variantId} quantity={level.quantity} />
-                      <InventoryDamageForm variantId={level.variantId} available={Math.max(0, level.quantity - level.reserved)} />
+                      {canManagePricing(membership.role) ? <InventoryDamageForm variantId={level.variantId} available={Math.max(0, level.quantity - level.reserved)} /> : <StockRequestForm type="damage" variantId={level.variantId} storeId={store.id} requestKey={randomUUID()} quantity={level.quantity} available={Math.max(0, level.quantity - level.reserved)} stockRevision={level.stockRevision.toString()} inventoryLevelId={level.id} />}
                       {canCreatePurchaseOrder && quantityToReachReorderPoint(Math.max(0, level.quantity - level.reserved), level.reorderPoint) > 0 && (
                         <Link
                           className="inventory-order-link"
@@ -279,12 +370,21 @@ export default async function InventoryPage({
                         </Link>
                       )}
                     </td>}
+                    {canRequest && <td>
+                      {(["adjustment", "count", "damage"] as const).map((type) => <StockRequestForm
+                        key={`${level.id}-${type}`} type={type} variantId={level.variantId} storeId={store.id}
+                        requestKey={randomUUID()} quantity={level.quantity} available={Math.max(0, level.quantity - level.reserved)}
+                        stockRevision={level.stockRevision.toString()} inventoryLevelId={level.id}
+                      />)}
+                    </td>}
                   </tr>
                 );
               })}
-              {levels.length === 0 && <tr><td className="table-empty" colSpan={canAdjust ? 9 : 8}>{query || status !== "all"
+              {levels.length === 0 && <tr><td className="table-empty" colSpan={canAdjust || canRequest ? 9 : 8}>{query || status !== "all"
                 ? `No stock items match the selected search and status${query ? ` for “${query}”` : ""}.`
-                : <>No inventory tracked yet. <Link href="/products">Add your first product</Link> to create its stock record.</>}</td></tr>}
+                : membership.role === MembershipRole.WAREHOUSE_STAFF
+                  ? "No inventory tracked at this warehouse yet."
+                  : <>No inventory tracked yet. <Link href="/products">Add your first product</Link> to create its stock record.</>}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -299,6 +399,30 @@ export default async function InventoryPage({
           </nav>
         )}
       </section>
+
+      {(canReview || canRequest || canRequestDamage) && <section className="data-panel movement-panel" id="stock-requests">
+        <div className="panel-title-row"><div>
+          <h2>{canReview ? "Pending stock requests" : "My stock requests"}</h2>
+          <p>{canReview ? "Review stock requests before stock changes. Reject stale counts so they can be recounted." : "Requests do not change stock until an authorized reviewer approves them."}</p>
+        </div><span className="table-count">{approvalCount.toLocaleString("en-GH")} requests</span></div>
+        <div className="movement-list">
+          {approvalRequests.map((request) => <article className="movement-item" key={request.id}>
+            <div>
+              <strong>{request.variant.product.name} · {request.variant.sku}</strong>
+              <span>{request.type === "COUNT" ? `Count ${request.quantity} (was ${request.expectedQuantity})` : request.type === "DAMAGE" ? `Damage ${request.quantity}` : `Adjustment ${request.quantity > 0 ? "+" : ""}${request.quantity}`} · {request.status.toLowerCase()}</span>
+              <span>{request.reason} · {request.requestedBy?.name ?? request.requestedBy?.email ?? "Former user"}</span>
+              <small>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(request.createdAt)}</small>
+              {canReview && request.status === "PENDING" && request.requestedById !== membership.userId && (request.type !== "DAMAGE" || canManagePricing(membership.role)) && <StockRequestDecisionForm requestId={request.id} storeId={store.id} />}
+            </div>
+          </article>)}
+          {approvalRequests.length === 0 && <p className="movement-empty">{canReview ? "No pending stock requests at this location." : "Your stock requests will appear here."}</p>}
+        </div>
+        {approvalPageCount > 1 && <nav className="customer-directory-pagination" aria-label="Stock request pages">
+          {approvalPage > 1 && <Link className="button-quiet" href={approvalHref(approvalPage - 1)}>Previous</Link>}
+          <span>Page {approvalPage} of {approvalPageCount}</span>
+          {approvalPage < approvalPageCount && <Link className="button-quiet" href={approvalHref(approvalPage + 1)}>Next</Link>}
+        </nav>}
+      </section>}
 
       <section className="data-panel movement-panel">
         <div className="panel-title-row"><div><h2>Stock movement history</h2><p>Auditable receipts and adjustments across this store.</p></div><span className="table-count">{movementCount.toLocaleString("en-GH")} movements</span></div>
@@ -332,18 +456,52 @@ export default async function InventoryPage({
           </nav>
         )}
       </section>
-      {canAdjust && (
+      {canTransfer && (
         <section className="data-panel transfer-panel">
           <div className="panel-title-row">
-            <div><h2>Transfer between stores</h2><p>Transfers update both store balances and ledgers in one transaction.</p></div>
+            <div><h2>Transfers between locations</h2><p>Dispatched stock remains in transit until the destination confirms receipt or a manager records a loss.</p></div>
             <span className="table-count">{store.name} · source</span>
           </div>
           <div className="transfer-content">
             {transferStores.length > 0
-              ? <InventoryTransferForm variants={availableTransferVariants} stores={transferStores} />
-              : <p className="permission-note">Add another active store to enable stock transfers.</p>}
+              ? <InventoryTransferForm variants={availableTransferVariants} stores={transferStores} requestKey={randomUUID()} storeId={store.id} />
+              : <p className="permission-note">Add another active location to enable stock transfers.</p>}
             <div className="transfer-history">
-              <h3>Recent transfers</h3>
+              <h3>In-transit transfers</h3>
+              {shipments.map((shipment) => (
+                <article className="transfer-history-item" key={shipment.id}>
+                  <strong>{shipment.fromStore.name} → {shipment.toStore.name}</strong>
+                  <small>{shipment.reason} · {new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(shipment.createdAt)}</small>
+                  {shipment.items.map((item) => {
+                    const remaining = item.quantity - item.receivedQuantity - item.lostQuantity;
+                    return (
+                      <div key={item.id}>
+                        <strong>{item.variant.product.name} · {item.variant.name} · {item.variant.sku}</strong>
+                        <span>{item.quantity} sent · {item.receivedQuantity} received · {item.lostQuantity} lost · {remaining} in transit</span>
+                        {remaining > 0 && shipment.toStoreId === store.id && <InventoryShipmentSettlementForm shipmentId={shipment.id} itemId={item.id} remaining={remaining} operation="receive" requestKey={randomUUID()} storeId={store.id} />}
+                        {remaining > 0 && canAdjust && <InventoryShipmentSettlementForm shipmentId={shipment.id} itemId={item.id} remaining={remaining} operation="loss" requestKey={randomUUID()} storeId={store.id} />}
+                      </div>
+                    );
+                  })}
+                </article>
+              ))}
+              {shipments.length === 0 && <p className="movement-empty">No transfers are in transit at this location.</p>}
+              {shipmentPageCount > 1 && <nav className="customer-directory-pagination" aria-label="In-transit transfer pages">
+                {shipmentPage > 1 && <Link className="button-quiet" href={shipmentHref(shipmentPage - 1)}>Previous</Link>}
+                <span>Page {shipmentPage} of {shipmentPageCount}</span>
+                {shipmentPage < shipmentPageCount && <Link className="button-quiet" href={shipmentHref(shipmentPage + 1)}>Next</Link>}
+              </nav>}
+              <h3>Recent transfer history</h3>
+              {recentShipments.map((shipment) => (
+                <article className="transfer-history-item" key={shipment.id}>
+                  <strong>{shipment.fromStore.name} → {shipment.toStore.name}</strong>
+                  {shipment.items.map((item) => <span key={item.id}>
+                    {item.variant.product.name} · {item.variant.sku}: {item.quantity} sent, {item.receivedQuantity} received, {item.lostQuantity} lost, {item.quantity - item.receivedQuantity - item.lostQuantity} in transit
+                  </span>)}
+                  <small>{shipment.reason} · {new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(shipment.createdAt)}</small>
+                </article>
+              ))}
+              <h3>Previously completed transfers</h3>
               {transfers.length > 0 ? transfers.map((transfer) => (
                 <article className="transfer-history-item" key={transfer.id}>
                   <strong>{transfer.variant.product.name} · {transfer.variant.name}</strong>

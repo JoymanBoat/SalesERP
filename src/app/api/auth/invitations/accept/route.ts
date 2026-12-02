@@ -47,6 +47,9 @@ export async function POST(request: Request) {
         where: { tokenHash, expiresAt: { gt: new Date() } },
       });
       if (!currentInvitation) throw new Error("EMPLOYEE_INVITATION_INVALID");
+      if (currentInvitation.role === "WAREHOUSE_STAFF" && currentInvitation.registerIds.length > 0) {
+        throw new Error("EMPLOYEE_INVITATION_ACCESS_CHANGED");
+      }
       const currentInviter = await transaction.organizationMembership.findFirst({
         where: {
           organizationId: currentInvitation.organizationId,
@@ -69,6 +72,7 @@ export async function POST(request: Request) {
           organizationId: currentInvitation.organizationId,
           active: true,
           id: { in: currentInvitation.storeIds },
+          ...(currentInvitation.role === "WAREHOUSE_STAFF" ? { type: "WAREHOUSE" } : {}),
         },
         select: { id: true },
       });

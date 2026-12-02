@@ -1,7 +1,7 @@
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 
 import { canManageSupplierInvoices } from "@/lib/permissions";
-import { buildTaxSnapshotRows, parseReportPeriod, toCsvCell } from "@/lib/reporting";
+import { buildTaxSnapshotRows, parseReportDateRange, parseReportPeriod, toCsvCell } from "@/lib/reporting";
 import { prisma } from "@/lib/prisma";
 import { getWorkspace } from "@/lib/workspace";
 
@@ -19,9 +19,16 @@ export async function GET(request: Request) {
     });
   }
 
-  const days = parseReportPeriod(new URL(request.url).searchParams.get("days") ?? undefined);
-  const now = new Date();
-  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const searchParams = new URL(request.url).searchParams;
+  const days = parseReportPeriod(searchParams.get("days") ?? undefined);
+  const from = searchParams.get("from") ?? undefined;
+  const to = searchParams.get("to") ?? undefined;
+  const range = from || to ? parseReportDateRange(from, to, organization.timezone) : null;
+  if (range && "error" in range) return new Response(range.error, { status: 400 });
+  const currentTime = new Date();
+  const now = range ? new Date(range.end.getTime() - 1) : currentTime;
+  const since = range?.start ?? new Date(currentTime.getTime() - days * 24 * 60 * 60 * 1000);
+  const dateFilter = range ? { gte: since, lt: range.end } : { gte: since, lte: now };
   const paymentStatuses = [PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED];
   const [orders, refunds] = await Promise.all([
     prisma.order.findMany({
@@ -29,7 +36,7 @@ export async function GET(request: Request) {
         organizationId: organization.id,
         storeId: store.id,
         status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED] },
-        payments: { some: { createdAt: { gte: since, lte: now }, status: { in: paymentStatuses } } },
+        payments: { some: { createdAt: dateFilter, status: { in: paymentStatuses } } },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
@@ -46,9 +53,10 @@ export async function GET(request: Request) {
         nhilTotal: true,
         getfundRate: true,
         getfundTotal: true,
+        customTaxes: { orderBy: { id: "asc" }, select: { name: true, rate: true, amount: true } },
         items: { select: { taxTreatment: true }, orderBy: { id: "asc" } },
         payments: {
-          where: { createdAt: { gte: since, lte: now }, status: { in: paymentStatuses } },
+          where: { createdAt: dateFilter, status: { in: paymentStatuses } },
           select: { createdAt: true },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         },
@@ -58,7 +66,7 @@ export async function GET(request: Request) {
       where: {
         organizationId: organization.id,
         storeId: store.id,
-        createdAt: { gte: since, lte: now },
+        createdAt: dateFilter,
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
@@ -69,7 +77,7 @@ export async function GET(request: Request) {
     }),
   ]);
   const sales = orders.flatMap((order) => {
-    const payment = order.payments.find((entry) => entry.createdAt >= since && entry.createdAt <= now);
+    const payment = order.payments.find((entry) => entry.createdAt >= since && (range ? entry.createdAt < range.end : entry.createdAt <= now));
     return payment ? [{
       date: payment.createdAt,
       number: order.number,
@@ -87,6 +95,7 @@ export async function GET(request: Request) {
         getfundRate: order.getfundRate,
         getfund: order.getfundTotal,
         treatments: order.items.map((item) => item.taxTreatment),
+        customTaxes: order.customTaxes,
       },
     }] : [];
   });
@@ -104,7 +113,7 @@ export async function GET(request: Request) {
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="tax-snapshots-${days}-days.csv"`,
+      "Content-Disposition": `attachment; filename="tax-snapshots-${range ? `${range.from}-to-${range.to}` : `${days}-days`}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

@@ -173,7 +173,7 @@ export default async function ProductsPage({
           <h2>New product</h2>
           <p className="form-intro">Creates a default variant and opening stock for this store. SKU must be unique in your business.</p>
           {canManage
-            ? <><ProductForm categories={categories} />{membership.role === "OWNER" && <p className="form-intro"><Link href="/settings#categories">Manage item categories in Settings</Link></p>}</>
+            ? <><ProductForm categories={categories} />{membership.role === "OWNER" && <p className="form-intro"><Link href="/settings/categories">Manage item categories in Settings</Link></p>}</>
             : <p className="permission-note">Your role can view the catalog, but cannot create products.</p>}
         </aside>}
       </div>

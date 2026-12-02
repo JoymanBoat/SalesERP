@@ -25,7 +25,7 @@ function StoreDetailsForm({
         <input name="name" defaultValue={store.name} required minLength={2} maxLength={120} />
       </label>
       <label>Store code
-        <input name="code" defaultValue={store.code} required minLength={2} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" />
+        <input name="code" defaultValue={store.code} required minLength={2} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" />
       </label>
       <label>Address
         <input name="address" defaultValue={store.address ?? ""} maxLength={240} />
@@ -64,6 +64,7 @@ export function StoreManagement({
     code: string;
     address: string | null;
     active: boolean;
+    type: "SHOP" | "WAREHOUSE";
     createdAt: string;
   }>;
 }) {
@@ -78,33 +79,39 @@ export function StoreManagement({
     <div className="store-management">
       <section className="data-panel">
         <div className="panel-title-row">
-          <div><h2>Add a store</h2><p>New stores start with zero on-hand quantity for tracked products.</p></div>
+          <div><h2>Add a location</h2><p>New locations start with zero on-hand quantity for tracked products.</p></div>
         </div>
         <form action={action} className="store-create-form" ref={formRef}>
+          <label>Location type
+            <select name="type" defaultValue="SHOP" required>
+              <option value="SHOP">Shop</option>
+              <option value="WAREHOUSE">Warehouse</option>
+            </select>
+          </label>
           <label>Store name
             <input name="name" required minLength={2} maxLength={120} placeholder="e.g. Osu Branch" />
           </label>
           <label>Store code
-            <input name="code" required minLength={2} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="e.g. OSU" />
+            <input name="code" required minLength={2} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" placeholder="e.g. OSU" />
           </label>
           <label>Address <span className="field-hint">Optional</span>
             <input name="address" maxLength={240} placeholder="Street, town, region" />
           </label>
           {state.message && <p className={state.status === "error" ? "form-error" : "form-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
-          <button className="button-primary" type="submit" disabled={pending}>{pending ? "Creating store..." : "Create store"}</button>
+          <button className="button-primary" type="submit" disabled={pending}>{pending ? "Creating location..." : "Create location"}</button>
         </form>
       </section>
 
       <section className="data-panel store-directory-panel" aria-labelledby="store-directory-heading">
         <div className="panel-title-row">
-          <div><h2 id="store-directory-heading">Organization stores</h2><p>Deactivation preserves historical sales, stock, and register records.</p></div>
-          <span className="table-count">{stores.length} stores</span>
+          <div><h2 id="store-directory-heading">Organization locations</h2><p>Deactivation preserves historical sales, stock, and register records.</p></div>
+          <span className="table-count">{stores.length} locations</span>
         </div>
         <div className="store-directory">
           {stores.map((store) => (
             <article className="store-card" key={store.id}>
               <div className="store-card-heading">
-                <div><h3>{store.name}</h3><span>{store.code} · Created {store.createdAt}</span></div>
+                <div><h3>{store.name}</h3><span>{store.type === "WAREHOUSE" ? "Warehouse" : "Shop"} · {store.code} · Created {store.createdAt}</span></div>
                 <span className={`order-status ${store.active ? "order-status-paid" : "order-status-cancelled"}`}>{store.active ? "ACTIVE" : "INACTIVE"}</span>
               </div>
               <StoreDetailsForm store={store} />
@@ -114,7 +121,7 @@ export function StoreManagement({
           {stores.length === 0 && <p className="report-empty">No stores were found for this organization.</p>}
         </div>
       </section>
-      <p className="team-security-note">At least one store must remain active. Close a store’s register shift before deactivating it. Store codes are unique within the organization.</p>
+      <p className="team-security-note">At least one shop must remain active. Close register shifts and resolve in-transit transfers before deactivating a location. Location codes are unique within the organization.</p>
     </div>
   );
 }

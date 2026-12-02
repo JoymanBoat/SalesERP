@@ -17,10 +17,10 @@ export function getBusinessDateRange(date: string, timeZone: string) {
   return { start, end: getBusinessDateRangeStart(nextDateText, timeZone) };
 }
 
-function getBusinessDateRangeStart(date: string, timeZone: string) {
+export function getBusinessDateTime(date: string, timeZone: string, hour: number) {
   const [year, month, day] = date.split("-").map(Number);
-  const desiredUtcMidnight = Date.UTC(year, month - 1, day);
-  let start = desiredUtcMidnight;
+  const desiredUtc = Date.UTC(year, month - 1, day, hour);
+  let start = desiredUtc;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const values = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
@@ -41,10 +41,14 @@ function getBusinessDateRangeStart(date: string, timeZone: string) {
       Number(values.minute),
       Number(values.second),
     );
-    start += desiredUtcMidnight - representedAsUtc;
+    start += desiredUtc - representedAsUtc;
   }
 
   return new Date(start);
+}
+
+function getBusinessDateRangeStart(date: string, timeZone: string) {
+  return getBusinessDateTime(date, timeZone, 0);
 }
 
 export function getPreviousBusinessDate(date: string) {

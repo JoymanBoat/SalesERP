@@ -6,7 +6,7 @@ import { formatGhanaCedis } from "./currency";
 import { canManageCatalog, canManageCustomers, canManageSuppliers, canOperateRegister } from "./permissions";
 import { buildSalesAccountingRows, buildTaxSnapshotRows, calculateCustomerRetentionMetrics, parseReportPeriod, toCsvCell } from "./reporting";
 import { getPageCount, parsePage } from "./pagination";
-import { customerInputSchema, customerStatusSchema, customerUpdateSchema, damagedStockSchema, inventoryAdjustmentSchema, inventoryCountSchema, productInputSchema, productStatusSchema, productUpdateSchema, productVariantInputSchema, productVariantUpdateSchema, purchaseOrderCancelSchema, purchaseOrderInputSchema, purchaseOrderReceiveSchema, registerShiftCloseSchema, registerShiftOpenSchema, registrationSchema, slugify, stockTransferSchema, supplierFollowUpSchema, supplierInputSchema, supplierReturnSchema, supplierStatusSchema, supplierUpdateSchema } from "./validation";
+import { customerInputSchema, customerStatusSchema, customerUpdateSchema, damagedStockSchema, inventoryAdjustmentSchema, inventoryCountSchema, productInputSchema, productStatusSchema, productUpdateSchema, productVariantInputSchema, productVariantUpdateSchema, purchaseOrderCancelSchema, purchaseOrderInputSchema, purchaseOrderReceiveSchema, registerShiftCloseSchema, registerShiftOpenSchema, registrationSchema, slugify, stockShipmentSchema, supplierFollowUpSchema, supplierInputSchema, supplierReturnSchema, supplierStatusSchema, supplierUpdateSchema } from "./validation";
 
 describe("formatGhanaCedis", () => {
   it("formats Ghana cedis with two decimal places", () => {
@@ -79,8 +79,8 @@ describe("report period selection", () => {
       "GHS",
     );
 
-    expect(rows[1]).toEqual(["2026-11-05T10:00:00.000Z", "SALE", 42, "10.00", "95.00", "9.50", "104.50", "", "GHS", "Recorded order tax snapshot", "", "", "", "", "", "", "", ""]);
-    expect(rows[0].slice(10)).toEqual(["VAT rate (%)", "VAT", "NHIL rate (%)", "NHIL", "GETFund rate (%)", "GETFund", "Component snapshot", "Item tax treatments"]);
+    expect(rows[1]).toEqual(["2026-11-05T10:00:00.000Z", "SALE", 42, "10.00", "95.00", "9.50", "104.50", "", "GHS", "Recorded order tax snapshot", "", "", "", "", "", "", "", "", ""]);
+    expect(rows[0].slice(10)).toEqual(["VAT rate (%)", "VAT", "NHIL rate (%)", "NHIL", "GETFund rate (%)", "GETFund", "Component snapshot", "Item tax treatments", "Additional tax snapshots (JSON)"]);
     expect(rows[2][1]).toBe("REFUND");
     expect(rows[2][7]).toBe("-20.00");
     expect(rows[2][9]).toContain("not stored");
@@ -121,8 +121,8 @@ describe("report period selection", () => {
       },
     ], [], "GHS");
 
-    expect(rows[1].slice(10)).toEqual(["15.00", "15.00", "2.50", "2.50", "2.50", "2.50", "RECORDED", "EXEMPT:1;STANDARD:2"]);
-    expect(rows[2].slice(10)).toEqual(["", "", "", "", "", "", "LEGACY_COMBINED_ONLY", ""]);
+    expect(rows[1].slice(10)).toEqual(["15.00", "15.00", "2.50", "2.50", "2.50", "2.50", "RECORDED", "EXEMPT:1;STANDARD:2", "[]"]);
+    expect(rows[2].slice(10)).toEqual(["", "", "", "", "", "", "LEGACY_COMBINED_ONLY", "", ""]);
   });
 
   it("calculates store-period active and repeat customer metrics", () => {
@@ -348,15 +348,16 @@ describe("product and inventory validation", () => {
 
   it("validates positive, bounded inter-store transfer quantities", () => {
     const transfer = {
-      variantId: "clh1p2s3t0000qwertyuiopas",
       toStoreId: "clh1p2s3t0000qwertyuiopas",
-      quantity: "3",
       reason: "Branch replenishment",
+      idempotencyKey: "b945eff6-c63e-4ac5-9591-97354bc3a878",
+      lines: [{ variantId: "clh1p2s3t0000qwertyuiopas", quantity: "3" }],
     };
-    expect(stockTransferSchema.safeParse(transfer).success).toBe(true);
-    expect(stockTransferSchema.safeParse({ ...transfer, quantity: "0" }).success).toBe(false);
-    expect(stockTransferSchema.safeParse({ ...transfer, quantity: "1.5" }).success).toBe(false);
-    expect(stockTransferSchema.safeParse({ ...transfer, reason: "x" }).success).toBe(false);
+    expect(stockShipmentSchema.safeParse(transfer).success).toBe(true);
+    expect(stockShipmentSchema.safeParse({ ...transfer, lines: [{ ...transfer.lines[0], quantity: "0" }] }).success).toBe(false);
+    expect(stockShipmentSchema.safeParse({ ...transfer, lines: [{ ...transfer.lines[0], quantity: "1.5" }] }).success).toBe(false);
+    expect(stockShipmentSchema.safeParse({ ...transfer, lines: [transfer.lines[0], transfer.lines[0]] }).success).toBe(false);
+    expect(stockShipmentSchema.safeParse({ ...transfer, reason: "x" }).success).toBe(false);
   });
 });
 

@@ -1,8 +1,9 @@
 "use server";
 
-import { InventoryMovementType, PaymentMethod, Prisma, PurchaseOrderStatus } from "@prisma/client";
+import { InventoryMovementType, MembershipRole, PaymentMethod, Prisma, PurchaseOrderStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
+import { getCurrentLocationAccess } from "@/lib/location-access";
 import { canManageSupplierInvoices, canManageSuppliers } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import {
@@ -705,14 +706,23 @@ export async function receivePurchaseOrder(
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the quantities to receive." };
   }
 
-  const { organization, membership, store } = await getMutationWorkspace(formData, { feature: "purchasing", operation: "change" });
-  if (!canManageSuppliers(membership.role)) {
+  const { organization, membership, store } = await getMutationWorkspace(formData, { allowWarehouseStaff: true, feature: "purchasing", operation: "change" });
+  if (!canManageSuppliers(membership.role) && membership.role !== MembershipRole.WAREHOUSE_STAFF) {
     return { status: "error", message: "Your role cannot receive purchase orders." };
+  }
+  if (formData.get("workspaceStoreId") !== store.id) {
+    return { status: "error", message: "Your active location changed. Refresh the page before receiving stock." };
   }
 
   const { purchaseOrderId, lines } = parsed.data;
   try {
     await prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organization.id} FOR UPDATE`;
+      const access = await getCurrentLocationAccess(transaction, organization.id, membership.userId, store.id);
+      if (!access || (!canManageSuppliers(access.member.role)
+        && !(access.member.role === MembershipRole.WAREHOUSE_STAFF && access.store.type === "WAREHOUSE"))) {
+        throw new Error("PURCHASE_ORDER_RECEIPT_ACCESS");
+      }
       await transaction.$queryRaw`
         SELECT "id" FROM "PurchaseOrder"
         WHERE "id" = ${purchaseOrderId}
@@ -794,10 +804,14 @@ export async function receivePurchaseOrder(
     });
 
     revalidatePath("/purchasing");
+    revalidatePath("/warehouse-receiving");
     revalidatePath("/inventory");
     revalidatePath("/dashboard");
     return { status: "success", message: "Received quantities were added to inventory." };
   } catch (error) {
+    if (error instanceof Error && error.message === "PURCHASE_ORDER_RECEIPT_ACCESS") {
+      return { status: "error", message: "You no longer have permission to receive stock at this location." };
+    }
     if (error instanceof Error && error.message === "PURCHASE_ORDER_NOT_RECEIVABLE") {
       return { status: "error", message: "This purchase order is no longer open for receiving." };
     }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Keta Retail — Retail operations",
+  title: "OmniPOS — Retail operations",
   description: "Retail operations and point of sale, built for Ghanaian businesses.",
 };
 

@@ -17,13 +17,13 @@ export function PosSettingsForm({
   history: TaxRateHistoryEntry[];
 }) {
   const [state, action, pending] = useActionState(updateTaxSettings, initialState);
-  const rateInput = (name: keyof TaxRates, label: string) => (
+  const rateInput = (name: "vat" | "nhil" | "getfund", label: string) => (
     <label>{label} rate (%)<input name={name} type="number" min="0" max="100" step="0.01" defaultValue={rates[name]} required /></label>
   );
 
   return (
     <>
-      <form action={action} className="pos-tax-settings">
+      <form action={action} className="pos-tax-settings settings-tax-form">
         {rateInput("vat", "VAT")}
         {rateInput("nhil", "NHIL")}
         {rateInput("getfund", "GETFund")}
@@ -34,14 +34,14 @@ export function PosSettingsForm({
       {history.length > 0 && (
         <details>
           <summary>Rate history</summary>
-          <table className="data-table">
+          <div className="table-scroll"><table className="data-table">
             <thead><tr><th>Effective from</th><th>Component</th><th>Rate (%)</th></tr></thead>
             <tbody>
               {history.map((entry) => (
                 <tr key={`${entry.effectiveFrom}-${entry.component}`}><td>{entry.effectiveFrom}</td><td>{entry.component}</td><td>{entry.rate}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </details>
       )}
     </>

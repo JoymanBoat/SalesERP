@@ -53,6 +53,7 @@ describe("GET /reports/tax-export", () => {
       nhilTotal: new Prisma.Decimal("2.25"),
       getfundRate: new Prisma.Decimal("2.50"),
       getfundTotal: new Prisma.Decimal("2.25"),
+      customTaxes: [{ name: "Tourism levy", rate: new Prisma.Decimal("1"), amount: new Prisma.Decimal("0.90") }],
       items: [{ taxTreatment: "STANDARD" }, { taxTreatment: "ZERO_RATED" }],
       payments: [{ createdAt: paidAt }],
     }]);
@@ -73,6 +74,7 @@ describe("GET /reports/tax-export", () => {
     expect(csv).toContain('"2026-11-04T10:00:00.000Z","REFUND","42","","","","","-20.00"');
     expect(csv).toContain('"10.00","9.00","2.50","2.25","2.50","2.25","RECORDED","STANDARD:1;ZERO_RATED:1"');
     expect(csv).toContain("Refund tax allocation is not stored; review against source receipt");
+    expect(csv).toContain('""name"":""Tourism levy""');
 
     const expectedSince = new Date("2026-10-29T12:00:00.000Z");
     expect(findOrders).toHaveBeenCalledWith(expect.objectContaining({
@@ -110,5 +112,18 @@ describe("GET /reports/tax-export", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(findOrders).not.toHaveBeenCalled();
     expect(findRefunds).not.toHaveBeenCalled();
+  });
+
+  it("uses the requested business-date boundaries for tax snapshots and refunds", async () => {
+    getWorkspace.mockResolvedValue({
+      organization: { id: "org-1", currency: "GHS", timezone: "Africa/Accra" },
+      store: { id: "store-1" },
+      membership: { role: MembershipRole.ACCOUNTANT },
+    });
+    const response = await GET(new Request("http://localhost/reports/tax-export?from=2026-11-01&to=2026-11-02"));
+    expect(response.status).toBe(200);
+    const bounds = { gte: new Date("2026-11-01T00:00:00Z"), lt: new Date("2026-11-03T00:00:00Z") };
+    expect(findOrders.mock.calls[0][0].where.payments.some.createdAt).toEqual(bounds);
+    expect(findRefunds.mock.calls[0][0].where.createdAt).toEqual(bounds);
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isCalendarDate } from "./calendar-date";
+import { employeeRoles } from "./invitation-validation";
 import { TAX_TREATMENTS } from "./tax";
 
 export const credentialsSchema = z.object({
@@ -259,11 +260,25 @@ export const inventoryCountSchema = z.object({
   reason: z.string().trim().min(3).max(160),
 });
 
-export const stockTransferSchema = z.object({
-  variantId: z.string().cuid(),
+export const stockShipmentSchema = z.object({
   toStoreId: z.string().cuid(),
+  reason: z.string().trim().min(3).max(160),
+  idempotencyKey: z.string().uuid(),
+  lines: z.array(z.object({
+    variantId: z.string().cuid(),
+    quantity: z.coerce.number().int().min(1).max(1_000_000),
+  })).min(1).max(25),
+}).refine(
+  ({ lines }) => new Set(lines.map(({ variantId }) => variantId)).size === lines.length,
+  "A product variant can only appear once in a transfer.",
+);
+
+export const stockShipmentSettlementSchema = z.object({
+  shipmentId: z.string().cuid(),
+  itemId: z.string().cuid(),
   quantity: z.coerce.number().int().min(1).max(1_000_000),
   reason: z.string().trim().min(3).max(160),
+  idempotencyKey: z.string().uuid(),
 });
 
 export const customerInputSchema = z.object({
@@ -405,16 +420,19 @@ export const supplierCreditNoteSchema = z.object({
 
 export const addOrganizationMemberSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
-  role: z.enum(["MANAGER", "CASHIER", "INVENTORY_MANAGER", "ACCOUNTANT", "CUSTOMER_SUPPORT"]),
+  role: z.enum(employeeRoles),
   storeIds: z.array(z.string().cuid()).min(1, "Assign access to at least one active store.").max(100)
     .refine((storeIds) => new Set(storeIds).size === storeIds.length, "A store cannot be assigned more than once."),
   registerIds: z.array(z.string().cuid()).max(100)
     .refine((registerIds) => new Set(registerIds).size === registerIds.length, "A register cannot be assigned more than once."),
-});
+}).refine(
+  ({ role, registerIds }) => role !== "WAREHOUSE_STAFF" || registerIds.length === 0,
+  "Warehouse staff cannot be assigned POS registers.",
+);
 
 export const updateOrganizationMemberRoleSchema = z.object({
   membershipId: z.string().cuid(),
-  role: z.enum(["MANAGER", "CASHIER", "INVENTORY_MANAGER", "ACCOUNTANT", "CUSTOMER_SUPPORT"]),
+  role: z.enum(employeeRoles),
 });
 
 export const removeOrganizationMemberSchema = z.object({
@@ -463,7 +481,9 @@ const storeInputSchema = z.object({
   address: z.string().trim().max(240).optional().transform((value) => value || null),
 });
 
-export const storeCreateSchema = storeInputSchema;
+export const storeCreateSchema = storeInputSchema.extend({
+  type: z.enum(["SHOP", "WAREHOUSE"]),
+});
 
 export const storeUpdateSchema = storeInputSchema.extend({
   storeId: z.string().cuid(),

@@ -79,10 +79,13 @@ export async function addOrganizationMember(
           organizationId: organization.id,
           active: true,
           id: { in: parsed.data.storeIds },
+          ...(parsed.data.role === MembershipRole.WAREHOUSE_STAFF ? { type: "WAREHOUSE" } : {}),
         },
         select: { id: true },
       });
-      if (stores.length !== parsed.data.storeIds.length) throw new Error("TEAM_STORES_UNAVAILABLE");
+      if (stores.length !== parsed.data.storeIds.length) {
+        throw new Error(parsed.data.role === MembershipRole.WAREHOUSE_STAFF ? "TEAM_WAREHOUSES_UNAVAILABLE" : "TEAM_STORES_UNAVAILABLE");
+      }
       const registers = await transaction.posRegister.findMany({
         where: {
           organizationId: organization.id,
@@ -146,6 +149,9 @@ export async function addOrganizationMember(
     if (error instanceof Error && error.message === "TEAM_STORES_UNAVAILABLE") {
       return { status: "error", message: "Choose only active stores belonging to this organization." };
     }
+    if (error instanceof Error && error.message === "TEAM_WAREHOUSES_UNAVAILABLE") {
+      return { status: "error", message: "Warehouse staff can only be assigned to active warehouses." };
+    }
     if (error instanceof Error && error.message === "TEAM_REGISTERS_UNAVAILABLE") {
       return { status: "error", message: "Choose only active POS registers in the assigned stores." };
     }
@@ -206,10 +212,13 @@ export async function inviteOrganizationMember(
           organizationId: organization.id,
           active: true,
           id: { in: parsed.data.storeIds },
+          ...(parsed.data.role === MembershipRole.WAREHOUSE_STAFF ? { type: "WAREHOUSE" } : {}),
         },
         select: { id: true },
       });
-      if (stores.length !== parsed.data.storeIds.length) throw new Error("TEAM_STORES_UNAVAILABLE");
+      if (stores.length !== parsed.data.storeIds.length) {
+        throw new Error(parsed.data.role === MembershipRole.WAREHOUSE_STAFF ? "TEAM_WAREHOUSES_UNAVAILABLE" : "TEAM_STORES_UNAVAILABLE");
+      }
       const registers = await transaction.posRegister.findMany({
         where: {
           organizationId: organization.id,
@@ -241,9 +250,9 @@ export async function inviteOrganizationMember(
       invitationUrl.search = new URLSearchParams({ token }).toString();
       await sendEmail({
         to: parsed.data.email,
-        subject: `Join ${organization.name} on Keta Retail`,
+        subject: `Join ${organization.name} on OmniPOS`,
         text: [
-          `You have been invited to join ${organization.name} on Keta Retail.`,
+          `You have been invited to join ${organization.name} on OmniPOS.`,
           "",
           `Role: ${parsed.data.role.replaceAll("_", " ").toLowerCase()}`,
           `Use this link within 72 hours to create your account: ${invitationUrl.toString()}`,
@@ -273,6 +282,9 @@ export async function inviteOrganizationMember(
     }
     if (error instanceof Error && error.message === "TEAM_STORES_UNAVAILABLE") {
       return { status: "error", message: "Choose only active stores belonging to this organization." };
+    }
+    if (error instanceof Error && error.message === "TEAM_WAREHOUSES_UNAVAILABLE") {
+      return { status: "error", message: "Warehouse staff can only be assigned to active warehouses." };
     }
     if (error instanceof Error && error.message === "TEAM_REGISTERS_UNAVAILABLE") {
       return { status: "error", message: "Choose only active POS registers in the assigned stores." };
@@ -318,10 +330,13 @@ export async function updateOrganizationMemberStores(
           organizationId: organization.id,
           active: true,
           id: { in: parsed.data.storeIds },
+          ...(target.role === MembershipRole.WAREHOUSE_STAFF ? { type: "WAREHOUSE" } : {}),
         },
         select: { id: true },
       });
-      if (stores.length !== parsed.data.storeIds.length) throw new Error("TEAM_STORES_UNAVAILABLE");
+      if (stores.length !== parsed.data.storeIds.length) {
+        throw new Error(target.role === MembershipRole.WAREHOUSE_STAFF ? "TEAM_WAREHOUSES_UNAVAILABLE" : "TEAM_STORES_UNAVAILABLE");
+      }
 
       await transaction.organizationStoreAssignment.deleteMany({
         where: { organizationId: organization.id, membershipId: target.id },
@@ -364,6 +379,9 @@ export async function updateOrganizationMemberStores(
     if (error instanceof Error && error.message === "TEAM_STORES_UNAVAILABLE") {
       return { status: "error", message: "Choose only active stores belonging to this organization." };
     }
+    if (error instanceof Error && error.message === "TEAM_WAREHOUSES_UNAVAILABLE") {
+      return { status: "error", message: "Warehouse staff can only be assigned to active warehouses." };
+    }
     if (error instanceof Error && error.message === "TEAM_ACTOR_NOT_OWNER") {
       return { status: "error", message: "Only a current organization owner can manage employee access." };
     }
@@ -397,6 +415,9 @@ export async function updateOrganizationMemberRegisters(
       });
       if (!target) throw new Error("TEAM_MEMBER_NOT_FOUND");
       if (isOwner(target.role)) throw new Error("TEAM_OWNER_ASSIGNMENT_PROTECTED");
+      if (target.role === MembershipRole.WAREHOUSE_STAFF && parsed.data.registerIds.length > 0) {
+        throw new Error("TEAM_WAREHOUSE_REGISTER_ACCESS");
+      }
       const assignedStores = await transaction.organizationStoreAssignment.findMany({
         where: { organizationId: organization.id, membershipId: target.id },
         select: { storeId: true },
@@ -444,6 +465,7 @@ export async function updateOrganizationMemberRegisters(
     if (error instanceof Error && error.message === "TEAM_MEMBER_NOT_FOUND") return { status: "error", message: "That employee is no longer a member of this organization." };
     if (error instanceof Error && error.message === "TEAM_OWNER_ASSIGNMENT_PROTECTED") return { status: "error", message: "Owners automatically have access to every active POS register." };
     if (error instanceof Error && error.message === "TEAM_REGISTERS_UNAVAILABLE") return { status: "error", message: "Choose only active POS registers in stores assigned to this employee." };
+    if (error instanceof Error && error.message === "TEAM_WAREHOUSE_REGISTER_ACCESS") return { status: "error", message: "Warehouse staff cannot be assigned POS registers." };
     if (error instanceof Error && error.message === "TEAM_ACTOR_NOT_OWNER") return { status: "error", message: "Only a current organization owner can manage employee access." };
     console.error("Organization member register assignment failed.", error);
     return { status: "error", message: "Employee POS register access could not be updated. Please try again." };
@@ -475,6 +497,18 @@ export async function updateOrganizationMemberRole(
       });
       if (!target) throw new Error("TEAM_MEMBER_NOT_FOUND");
       if (isOwner(target.role)) throw new Error("TEAM_OWNER_ROLE_PROTECTED");
+      if (parsed.data.role === MembershipRole.WAREHOUSE_STAFF) {
+        const [assignments, registerCount] = await Promise.all([
+          transaction.organizationStoreAssignment.findMany({
+            where: { organizationId: organization.id, membershipId: target.id },
+            select: { store: { select: { active: true, type: true } } },
+          }),
+          transaction.posRegisterAssignment.count({ where: { organizationId: organization.id, membershipId: target.id } }),
+        ]);
+        if (assignments.length === 0 || assignments.some(({ store }) => !store.active || store.type !== "WAREHOUSE") || registerCount > 0) {
+          throw new Error("TEAM_WAREHOUSE_ROLE_ACCESS");
+        }
+      }
 
       await transaction.organizationMembership.update({
         where: { id: target.id },
@@ -497,6 +531,7 @@ export async function updateOrganizationMemberRole(
   } catch (error) {
     if (error instanceof Error && error.message === "TEAM_MEMBER_NOT_FOUND") return { status: "error", message: "That employee is no longer a member of this organization." };
     if (error instanceof Error && error.message === "TEAM_OWNER_ROLE_PROTECTED") return { status: "error", message: "An owner role cannot be changed through employee role management." };
+    if (error instanceof Error && error.message === "TEAM_WAREHOUSE_ROLE_ACCESS") return { status: "error", message: "Assign only active warehouses and remove POS register access before changing to warehouse staff." };
     if (error instanceof Error && error.message === "TEAM_ACTOR_NOT_OWNER") return { status: "error", message: "Only a current organization owner can manage employee access." };
     console.error("Organization member role update failed.", error);
     return { status: "error", message: "The employee role could not be updated. Please try again." };

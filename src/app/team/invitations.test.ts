@@ -128,6 +128,20 @@ describe("inviteOrganizationMember", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("limits warehouse invitations to warehouses without POS register assignments", async () => {
+    const form = invitationForm();
+    form.set("role", "WAREHOUSE_STAFF");
+    const withRegister = await inviteOrganizationMember(previousState, form);
+    expect(withRegister).toMatchObject({ status: "error", message: expect.stringContaining("POS registers") });
+    form.delete("registerIds");
+    findStores.mockResolvedValue([]);
+    expect(await inviteOrganizationMember(previousState, form)).toMatchObject({ status: "error", message: expect.stringContaining("active warehouses") });
+    expect(findStores).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ type: "WAREHOUSE", active: true }),
+    }));
+    expect(createInvitation).not.toHaveBeenCalled();
+  });
+
   it("rejects accounts that already exist and active duplicate invitations", async () => {
     findUser.mockResolvedValue({ id: "user-1" });
     const existingAccount = await inviteOrganizationMember(previousState, invitationForm());

@@ -1,11 +1,12 @@
 import { z } from "zod";
 
-const employeeRoles = [
+export const employeeRoles = [
   "MANAGER",
   "CASHIER",
   "INVENTORY_MANAGER",
   "ACCOUNTANT",
   "CUSTOMER_SUPPORT",
+  "WAREHOUSE_STAFF",
 ] as const;
 
 export const employeeInvitationSchema = z.object({
@@ -15,7 +16,10 @@ export const employeeInvitationSchema = z.object({
     .refine((values) => new Set(values).size === values.length, "A store can only be selected once."),
   registerIds: z.array(z.string().cuid()).max(100)
     .refine((values) => new Set(values).size === values.length, "A register can only be selected once."),
-});
+}).refine(
+  ({ role, registerIds }) => role !== "WAREHOUSE_STAFF" || registerIds.length === 0,
+  "Warehouse staff cannot be assigned POS registers.",
+);
 
 export const acceptEmployeeInvitationSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "This invitation link is invalid or expired."),

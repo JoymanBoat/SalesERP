@@ -7,9 +7,11 @@ import { canManagePricing, canOperateRegister } from "@/lib/permissions";
 import { giftCardRefundCents, giftCardTenderCents, hashGiftCardCode } from "@/lib/gift-cards";
 import { businessDateInTimeZone, calculatePromotionDiscount, calculateSaleTotals, canReserveInventoryQuantity, centsToDecimal, decimalToCents, eligiblePromotionSubtotal, loyaltyPointsDiscount, loyaltyPointsEarned, proratedLoyaltyPoints, promotionIsWithinDates, promotionMeetsMinimumSubtotal, returnedLineRefundCents } from "@/lib/pos";
 import { cashPaymentProvider } from "@/lib/payment-provider";
+import { beginPosApproval, finishPosApproval } from "@/lib/pos-approval";
 import { prisma } from "@/lib/prisma";
 import { getMutationWorkspace } from "@/lib/workspace";
-import { resolveTaxRatesAt } from "@/lib/tax";
+import { resolveCustomTaxRatesAt, resolveTaxRatesAt, taxScheduleWithinLimit } from "@/lib/tax";
+import { getTaxSchedule } from "@/lib/tax-schedule";
 import { cashCheckoutSchema, refundSchema, saleDraftSchema, saleReturnSchema, taxSettingsSchema, voidSaleSchema } from "@/lib/validation";
 
 export type PosActionState = {
@@ -464,18 +466,10 @@ export async function saveSaleDraft(
         const eligibleVariantIds = selectedPromotion?.productIds.length
           ? pricedLines.filter((line) => selectedPromotion.productIds.includes(line.productId)).map((line) => line.variantId)
           : undefined;
-        const taxHistory = await transaction.taxRateSetting.findMany({
-          where: { organizationId: organization.id },
-          select: { component: true, rate: true, effectiveFrom: true },
-        });
-        const taxRates = resolveTaxRatesAt(
-          taxHistory.map((entry) => ({
-            component: entry.component,
-            rate: entry.rate.toFixed(2),
-            effectiveFrom: entry.effectiveFrom.toISOString().slice(0, 10),
-          })),
-          businessDateInTimeZone(new Date(), organization.timezone),
-        );
+        const schedule = await getTaxSchedule(transaction, organization.id);
+        const businessDate = businessDateInTimeZone(new Date(), organization.timezone);
+        const taxRates = resolveTaxRatesAt(schedule.history, businessDate);
+        taxRates.custom = resolveCustomTaxRatesAt(schedule.custom, businessDate);
         totals = calculateSaleTotals(pricedLines, discount, taxRates, eligibleVariantIds);
       } catch (error) {
         if (error instanceof Error && (error.message.startsWith("PROMOTION_") || error.message.startsWith("LOYALTY_"))) throw error;
@@ -547,6 +541,7 @@ export async function saveSaleDraft(
             nhilTotal: totals.nhilTotal,
             getfundTotal: totals.getfundTotal,
             taxComponentsRecorded: true,
+            customTaxes: { deleteMany: {}, create: totals.customTaxes },
             total: totals.total,
             promotionId: promotion?.id ?? null,
             promotionCode: promotion?.code ?? null,
@@ -613,6 +608,7 @@ export async function saveSaleDraft(
             nhilTotal: totals.nhilTotal,
             getfundTotal: totals.getfundTotal,
             taxComponentsRecorded: true,
+            customTaxes: { create: totals.customTaxes },
             total: totals.total,
             promotionId: promotion?.id ?? null,
             promotionCode: promotion?.code ?? null,
@@ -1138,6 +1134,7 @@ export async function refundSale(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const approvalId = await beginPosApproval(transaction, formData.get("approvalRequestId"), { organizationId: organization.id, storeId: store.id, registerId: register.id, userId: membership.userId }, "REFUND", parsed.data);
       await transaction.$queryRaw`
         SELECT "id" FROM "Order"
         WHERE "id" = ${parsed.data.orderId}
@@ -1149,7 +1146,10 @@ export async function refundSale(
         where: { idempotencyKey: parsed.data.idempotencyKey, organizationId: organization.id },
         select: { id: true },
       });
-      if (priorRequest) return;
+      if (priorRequest) {
+        if (approvalId) throw new Error("POS_APPROVAL_INVALID");
+        return;
+      }
 
       const order = await transaction.order.findFirst({
         where: {
@@ -1242,6 +1242,7 @@ export async function refundSale(
           details: { number: order.number, amount: amount.toString(), cashRefundAmount: cashRefundAmount.toString(), giftCardRefundAmount: giftCardRefund.toString(), reason: parsed.data.reason, shiftId },
         },
       });
+      await finishPosApproval(transaction, approvalId, membership.userId);
     });
 
     revalidatePath("/pos/transactions");
@@ -1251,6 +1252,7 @@ export async function refundSale(
     revalidatePath("/customers");
     return { status: "success", message: "Refund recorded. Any gift-card-funded value was restored to the original gift card." };
   } catch (error) {
+    if (error instanceof Error && error.message === "POS_APPROVAL_INVALID") return { status: "error", message: "This approval request changed or is no longer available." };
     if (error instanceof Error && error.message === "SALE_NOT_REFUNDABLE") return { status: "error", message: "Only paid or partially refunded sales can be refunded." };
     if (error instanceof Error && error.message === "REGISTER_SHIFT_NOT_OPEN") return { status: "error", message: "Open a register shift to record the cash refund." };
     if (error instanceof Error && error.message === "REFUND_EXCEEDS_BALANCE") return { status: "error", message: "Refund amount exceeds the remaining refundable balance." };
@@ -1278,6 +1280,7 @@ export async function returnSaleItems(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const approvalId = await beginPosApproval(transaction, formData.get("approvalRequestId"), { organizationId: organization.id, storeId: store.id, registerId: register.id, userId: membership.userId }, "RETURN", parsed.data);
       await transaction.$queryRaw`
         SELECT "id" FROM "Order"
         WHERE "id" = ${parsed.data.orderId}
@@ -1289,7 +1292,10 @@ export async function returnSaleItems(
         where: { idempotencyKey: parsed.data.idempotencyKey, organizationId: organization.id },
         select: { id: true },
       });
-      if (priorRequest) return;
+      if (priorRequest) {
+        if (approvalId) throw new Error("POS_APPROVAL_INVALID");
+        return;
+      }
 
       const order = await transaction.order.findFirst({
         where: {
@@ -1473,6 +1479,7 @@ export async function returnSaleItems(
           },
         },
       });
+      await finishPosApproval(transaction, approvalId, membership.userId);
     });
     revalidatePath("/pos/transactions");
     revalidatePath(`/pos/receipt/${parsed.data.orderId}`);
@@ -1482,6 +1489,7 @@ export async function returnSaleItems(
     revalidatePath("/customers");
     return { status: "success", message: "Sale return recorded. Gift-card-funded value was restored to the original card." };
   } catch (error) {
+    if (error instanceof Error && error.message === "POS_APPROVAL_INVALID") return { status: "error", message: "This approval request changed or is no longer available." };
     if (error instanceof Error && error.message === "SALE_RETURN_LINE_NOT_FOUND") return { status: "error", message: "One or more sale items are unavailable. Refresh and try again." };
     if (error instanceof Error && error.message === "SALE_RETURN_QUANTITY_INVALID") return { status: "error", message: "Return quantity exceeds the remaining quantity on the sale." };
     if (error instanceof Error && error.message === "REGISTER_SHIFT_NOT_OPEN") return { status: "error", message: "Open a register shift to record the cash refund." };
@@ -1518,6 +1526,7 @@ export async function updateTaxSettings(
       { component: TaxComponent.GETFUND, rate: parsed.data.getfund },
     ];
     await prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organization.id} FOR UPDATE`;
       for (const { component, rate } of components) {
         await transaction.taxRateSetting.upsert({
           where: { organizationId_component_effectiveFrom: { organizationId: organization.id, component, effectiveFrom } },
@@ -1525,6 +1534,8 @@ export async function updateTaxSettings(
           update: { rate: new Prisma.Decimal(rate), createdById: membership.userId },
         });
       }
+      const schedule = await getTaxSchedule(transaction, organization.id);
+      if (!taxScheduleWithinLimit(schedule.history, schedule.custom)) throw new Error("TAX_SCHEDULE_LIMIT");
       await transaction.auditLog.create({
         data: {
           organizationId: organization.id,
@@ -1543,8 +1554,10 @@ export async function updateTaxSettings(
     });
     revalidatePath("/pos");
     revalidatePath("/settings");
+    revalidatePath("/settings/taxes");
     return { status: "success", message: "Tax rates saved from the effective date. Held carts snapshot them when next saved; completed sales are unchanged." };
   } catch (error) {
+    if (error instanceof Error && error.message === "TAX_SCHEDULE_LIMIT") return { status: "error", message: "Combined tax rates cannot exceed 100% on any effective date." };
     console.error("Tax settings update failed.", error);
     return { status: "error", message: "The tax settings could not be updated. Please try again." };
   }
@@ -1564,6 +1577,7 @@ export async function voidSale(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const approvalId = await beginPosApproval(transaction, formData.get("approvalRequestId"), { organizationId: organization.id, storeId: store.id, registerId: register.id, userId: membership.userId }, "VOID", parsed.data);
       await transaction.$queryRaw`
         SELECT "id" FROM "Order"
         WHERE "id" = ${parsed.data.orderId}
@@ -1594,11 +1608,13 @@ export async function voidSale(
           details: { number: order.number, reason: parsed.data.reason },
         },
       });
+      await finishPosApproval(transaction, approvalId, membership.userId);
     });
     revalidatePath("/pos");
     revalidatePath("/pos/transactions");
     return { status: "success", message: "Held sale voided." };
   } catch (error) {
+    if (error instanceof Error && error.message === "POS_APPROVAL_INVALID") return { status: "error", message: "This approval request changed or is no longer available." };
     if (error instanceof Error && error.message === "SALE_DRAFT_UNAVAILABLE") return { status: "error", message: "That sale is no longer an uncompleted held cart." };
     if (error instanceof Error && error.message === "SALE_RESERVATION_STOCK_MISSING") return { status: "error", message: "An inventory record is missing; the held cart was not voided." };
     if (error instanceof Error && error.message === "SALE_RESERVATION_INCONSISTENT") return { status: "error", message: "Stock reservation data is inconsistent. Contact an administrator before voiding this cart." };

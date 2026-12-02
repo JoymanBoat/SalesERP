@@ -136,6 +136,7 @@ export function PurchaseOrderCard({
   dueSoonEndDate,
   organizationName,
   currency,
+  storeId,
   canReceive,
   canManageInvoices,
 }: {
@@ -162,6 +163,7 @@ export function PurchaseOrderCard({
   dueSoonEndDate: string;
   organizationName: string;
   currency: string;
+  storeId: string;
   canReceive: boolean;
   canManageInvoices: boolean;
 }) {
@@ -248,6 +250,7 @@ export function PurchaseOrderCard({
         {receivable ? (
           <form action={action} className="purchase-receive-form">
           <input type="hidden" name="purchaseOrderId" value={order.id} />
+          <input type="hidden" name="workspaceStoreId" value={storeId} />
           <input type="hidden" name="lines" value={JSON.stringify(order.items.map((item, index) => ({ itemId: item.id, quantity: quantities[index] ?? 0 })))} />
           {order.items.map((item, index) => {
             const outstanding = item.orderedQuantity - item.receivedQuantity;

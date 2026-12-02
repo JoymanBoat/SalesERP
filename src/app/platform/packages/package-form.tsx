@@ -23,6 +23,7 @@ type PackageFormProps = {
   revision: number;
   features: string[];
   maxStores: number | null;
+  maxWarehouses: number | null;
   maxStaff: number | null;
   monthlyPrice: string | null;
   annualPrice: string | null;
@@ -39,6 +40,7 @@ export function PackageForm({ packageInfo }: { packageInfo: PackageFormProps }) 
         <label>Monthly price (GHS)<input name="monthlyPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={packageInfo.monthlyPrice ?? ""} placeholder="Not set" /></label>
         <label>Annual price (GHS)<input name="annualPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={packageInfo.annualPrice ?? ""} placeholder="Not set" /></label>
         <label>Maximum stores<input name="maxStores" type="number" min="1" max="100000" step="1" defaultValue={packageInfo.maxStores ?? ""} placeholder="Unlimited" /></label>
+        <label>Maximum warehouses<input name="maxWarehouses" type="number" min="1" max="100000" step="1" defaultValue={packageInfo.maxWarehouses ?? ""} placeholder="Unlimited" /></label>
         <label>Maximum staff<input name="maxStaff" type="number" min="1" max="100000" step="1" defaultValue={packageInfo.maxStaff ?? ""} placeholder="Unlimited" /></label>
       </div>
       <fieldset><legend>Included features</legend><div className="platform-feature-grid">{SUBSCRIPTION_FEATURES.map((feature) => (

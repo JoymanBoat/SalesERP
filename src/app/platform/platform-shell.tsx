@@ -10,8 +10,8 @@ export function PlatformShell({ active, children }: { active: "businesses" | "au
     <div className="platform-shell">
       <aside className="platform-sidebar">
         <Link href="/platform" className="platform-brand">
-          <span className="platform-brand-mark">K</span>
-          <span>Keta Retail<small>PLATFORM ADMIN</small></span>
+          <span className="platform-brand-mark">O</span>
+          <span>OmniPOS<small>PLATFORM ADMIN</small></span>
         </Link>
         <p className="platform-nav-label">WORKSPACE</p>
         <nav className="platform-nav" aria-label="Platform administration">

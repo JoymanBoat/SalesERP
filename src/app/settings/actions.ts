@@ -63,6 +63,7 @@ export async function saveCategory(
     });
 
     revalidatePath("/settings");
+    revalidatePath("/settings/categories");
     revalidatePath("/products");
     revalidatePath("/inventory");
     return { status: "success", message: parsed.data.categoryId ? "Category updated." : "Category added." };

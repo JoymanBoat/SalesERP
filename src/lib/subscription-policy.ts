@@ -14,6 +14,7 @@ export type SubscriptionPackage = {
   name: string;
   features: readonly SubscriptionFeature[];
   maxStores: number | null;
+  maxWarehouses: number | null;
   maxStaff: number | null;
 };
 
@@ -61,14 +62,16 @@ export function canUseSubscriptionFeature(
 
 export function subscriptionLimitReached(
   subscription: Subscription,
-  resource: "stores" | "staff",
+  resource: "stores" | "warehouses" | "staff",
   currentCount: number,
   now: Date,
 ): boolean {
   if (!Number.isSafeInteger(currentCount) || currentCount < 0) throw new TypeError("Invalid resource count.");
   if (subscriptionIsReadOnly(subscription, now)) return true;
   if (subscription.kind !== "paid") return false;
-  const limit = resource === "stores" ? subscription.package.maxStores : subscription.package.maxStaff;
+  const limit = resource === "stores" ? subscription.package.maxStores
+    : resource === "warehouses" ? subscription.package.maxWarehouses
+      : subscription.package.maxStaff;
   if (limit === null) return false;
   if (!Number.isSafeInteger(limit) || limit < 1) throw new TypeError("Invalid subscription limit.");
   return currentCount >= limit;

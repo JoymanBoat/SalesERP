@@ -89,6 +89,7 @@ describe("organization employee access", () => {
       [MembershipRole.INVENTORY_MANAGER]: [true, false, true, false, false, false, false, false],
       [MembershipRole.ACCOUNTANT]: [false, false, false, true, false, false, false, false],
       [MembershipRole.CUSTOMER_SUPPORT]: [false, true, false, false, false, false, false, false],
+      [MembershipRole.WAREHOUSE_STAFF]: [false, false, false, false, false, false, false, false],
     };
 
     for (const role of Object.values(MembershipRole)) {

@@ -1,5 +1,8 @@
 import { OrderStatus, Prisma } from "@prisma/client";
 
+import { isCalendarDate } from "@/lib/calendar-date";
+import { getBusinessDateRange } from "@/lib/notification-time";
+
 export const reportPeriods = [7, 30, 90] as const;
 
 export type ReportPeriod = (typeof reportPeriods)[number];
@@ -52,8 +55,8 @@ export function calculateCustomerRetentionMetrics(customers: CustomerRetentionBu
 }
 
 function taxComponentColumns(components: Parameters<typeof buildTaxSnapshotRows>[0][number]["components"]) {
-  if (!components) return ["", "", "", "", "", "", "", ""];
-  if (!components.recorded) return ["", "", "", "", "", "", "LEGACY_COMBINED_ONLY", ""];
+  if (!components) return ["", "", "", "", "", "", "", "", ""];
+  if (!components.recorded) return ["", "", "", "", "", "", "LEGACY_COMBINED_ONLY", "", ""];
   const counts = new Map<string, number>();
   for (const treatment of components.treatments) counts.set(treatment, (counts.get(treatment) ?? 0) + 1);
   return [
@@ -65,6 +68,7 @@ function taxComponentColumns(components: Parameters<typeof buildTaxSnapshotRows>
     components.getfund.toFixed(2),
     "RECORDED",
     [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([treatment, count]) => `${treatment}:${count}`).join(";"),
+    JSON.stringify((components.customTaxes ?? []).map(({ name, rate, amount }) => ({ name, rate: rate.toFixed(2), amount: amount.toFixed(2) }))),
   ];
 }
 
@@ -86,6 +90,7 @@ export function buildTaxSnapshotRows(
       getfundRate: Prisma.Decimal;
       getfund: Prisma.Decimal;
       treatments: string[];
+      customTaxes?: Array<{ name: string; rate: Prisma.Decimal; amount: Prisma.Decimal }>;
     };
   }>,
   refunds: Array<{ date: Date; number: number; amount: Prisma.Decimal }>,
@@ -127,7 +132,7 @@ export function buildTaxSnapshotRows(
   ];
   rows.sort((a, b) => a.date.getTime() - b.date.getTime() || String(a.row[1]).localeCompare(String(b.row[1])));
   return [
-    ["Event date (UTC)", "Event", "Sale number", "Saved tax rate (%)", "Subtotal after discount", "Recorded tax snapshot", "Sale total", "Refund total", "Currency", "Tax note", "VAT rate (%)", "VAT", "NHIL rate (%)", "NHIL", "GETFund rate (%)", "GETFund", "Component snapshot", "Item tax treatments"],
+    ["Event date (UTC)", "Event", "Sale number", "Saved tax rate (%)", "Subtotal after discount", "Recorded tax snapshot", "Sale total", "Refund total", "Currency", "Tax note", "VAT rate (%)", "VAT", "NHIL rate (%)", "NHIL", "GETFund rate (%)", "GETFund", "Component snapshot", "Item tax treatments", "Additional tax snapshots (JSON)"],
     ...rows.map(({ row }) => row),
   ];
 }
@@ -136,6 +141,22 @@ export function parseReportPeriod(value: string | undefined): ReportPeriod {
   if (value === "7") return 7;
   if (value === "90") return 90;
   return 30;
+}
+
+export function parseReportDateRange(
+  from: string | undefined,
+  to: string | undefined,
+  timezone: string,
+) {
+  if (!from || !to || !isCalendarDate(from) || !isCalendarDate(to) || from > to || from < "0100-01-01" || to >= "9999-12-31") {
+    return { error: "Enter a valid start and end date, with the start on or before the end." } as const;
+  }
+  return {
+    from,
+    to,
+    start: getBusinessDateRange(from, timezone).start,
+    end: getBusinessDateRange(to, timezone).end,
+  } as const;
 }
 
 export function buildSalesAccountingRows(
@@ -191,15 +212,17 @@ export function buildSalesTrendQuery({
   since,
   now,
   days,
+  end,
 }: {
   organizationId: string;
   storeId: string;
   timezone: string;
   since: Date;
   now: Date;
-  days: ReportPeriod;
+  days: number;
+  end?: Date;
 }) {
-  const bucket = days === 7 ? "day" : "week";
+  const bucket = days <= 7 ? "day" : "week";
   return Prisma.sql`
     WITH periods AS (
       SELECT generate_series(
@@ -222,6 +245,7 @@ export function buildSalesTrendQuery({
         ${OrderStatus.REFUNDED}::"OrderStatus"
       )
       AND order_record."createdAt" >= ${since}
+      ${end ? Prisma.sql`AND order_record."createdAt" < ${end}` : Prisma.empty}
     LEFT JOIN LATERAL (
       SELECT COALESCE(SUM(refund."amount"), 0)::numeric AS amount
       FROM "Refund" AS refund

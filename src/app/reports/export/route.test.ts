@@ -71,4 +71,19 @@ describe("GET /reports/export", () => {
       operation: "view",
     });
   });
+
+  it("exports the requested inclusive business-date range", async () => {
+    const response = await GET(new Request("http://localhost/reports/export?from=2026-11-01&to=2026-11-02"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toContain("2026-11-01-to-2026-11-02");
+    const query = queryRaw.mock.calls[0][0] as Prisma.Sql;
+    expect(query.values).toContainEqual(new Date("2026-11-01T00:00:00Z"));
+    expect(query.values).toContainEqual(new Date("2026-11-03T00:00:00Z"));
+  });
+
+  it("rejects incomplete custom date ranges", async () => {
+    const response = await GET(new Request("http://localhost/reports/export?from=2026-11-01"));
+    expect(response.status).toBe(400);
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
 });

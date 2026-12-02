@@ -41,12 +41,13 @@ export async function switchActiveStore(formData: FormData): Promise<void> {
   const parsed = storeSelectionSchema.safeParse({ storeId: formData.get("storeId") });
   if (!parsed.success) redirect("/dashboard?storeError=invalid");
 
-  const { organization, membership } = await getMutationWorkspace(formData, { operation: "view" });
+  const { organization, membership } = await getMutationWorkspace(formData, { allowWarehouseStaff: true, operation: "view" });
   const selectedStore = await prisma.store.findFirst({
     where: {
       id: parsed.data.storeId,
       organizationId: organization.id,
       active: true,
+      ...(membership.role === MembershipRole.WAREHOUSE_STAFF ? { type: "WAREHOUSE" } : {}),
       ...(membership.role === MembershipRole.OWNER
         ? {}
         : { employeeAssignments: { some: { membershipId: membership.id } } }),
@@ -65,7 +66,7 @@ export async function switchActiveStore(formData: FormData): Promise<void> {
   };
   cookieStore.set("saleserp-organization-id", organization.id, cookieOptions);
   cookieStore.set("saleserp-store-id", selectedStore.id, cookieOptions);
-  redirect("/dashboard");
+  redirect(membership.role === MembershipRole.WAREHOUSE_STAFF ? "/inventory" : "/dashboard");
 }
 
 export async function createStore(
@@ -76,6 +77,7 @@ export async function createStore(
     name: formData.get("name"),
     code: formData.get("code"),
     address: formData.get("address") || undefined,
+    type: formData.get("type"),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the store details." };
@@ -90,7 +92,7 @@ export async function createStore(
     await prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organization.id} FOR UPDATE`;
       await assertCurrentOwner(transaction, organization.id, membership.userId);
-      await assertSubscriptionCapacity(transaction, organization.id, "stores");
+      await assertSubscriptionCapacity(transaction, organization.id, parsed.data.type === "SHOP" ? "stores" : "warehouses");
 
       const store = await transaction.store.create({
         data: {
@@ -98,6 +100,7 @@ export async function createStore(
           name: parsed.data.name,
           code: parsed.data.code,
           address: parsed.data.address,
+          type: parsed.data.type,
         },
       });
       await transaction.posRegister.create({
@@ -129,13 +132,13 @@ export async function createStore(
           action: "store.created",
           entityType: "Store",
           entityId: store.id,
-          details: { name: store.name, code: store.code, address: store.address },
+          details: { name: store.name, code: store.code, address: store.address, type: store.type },
         },
       });
     });
 
     revalidateStorePages();
-    return { status: "success", message: "Store created with a main POS register. Tracked products start at zero stock." };
+    return { status: "success", message: "Location created with a main POS register. Tracked products start at zero stock." };
   } catch (error) {
     if (error instanceof SubscriptionCapacityError) return { status: "error", message: subscriptionCapacityMessage(error) };
     if (isDuplicateStoreCode(error)) {
@@ -238,17 +241,33 @@ export async function setStoreActive(
       `;
       const store = await transaction.store.findFirst({
         where: { id: parsed.data.storeId, organizationId: organization.id },
-        select: { id: true, active: true, name: true },
+        select: { id: true, active: true, name: true, type: true },
       });
       if (!store) throw new Error("STORE_NOT_FOUND");
       if (store.active === parsed.data.active) throw new Error("STORE_STATUS_UNCHANGED");
 
-      if (parsed.data.active) await assertSubscriptionCapacity(transaction, organization.id, "stores");
+      if (parsed.data.active) await assertSubscriptionCapacity(transaction, organization.id, store.type === "WAREHOUSE" ? "warehouses" : "stores");
       if (!parsed.data.active) {
-        const activeCount = await transaction.store.count({
-          where: { organizationId: organization.id, active: true },
+        const pendingStockRequest = await transaction.stockApprovalRequest.findFirst({
+          where: { organizationId: organization.id, storeId: store.id, status: "PENDING" },
+          select: { id: true },
         });
-        if (activeCount <= 1) throw new Error("STORE_LAST_ACTIVE");
+        if (pendingStockRequest) throw new Error("STORE_PENDING_STOCK_REQUEST");
+        const unresolved = await transaction.$queryRaw<{ id: string }[]>`
+          SELECT shipment."id" FROM "StockShipment" AS shipment
+          JOIN "StockShipmentItem" AS item ON item."shipmentId" = shipment."id"
+          WHERE shipment."organizationId" = ${organization.id}
+            AND (shipment."fromStoreId" = ${store.id} OR shipment."toStoreId" = ${store.id})
+            AND item."receivedQuantity"::bigint + item."lostQuantity"::bigint < item."quantity"
+          LIMIT 1
+        `;
+        if (unresolved.length > 0) throw new Error("STORE_SHIPMENT_IN_TRANSIT");
+        if (store.type === "SHOP") {
+          const activeCount = await transaction.store.count({
+            where: { organizationId: organization.id, active: true, type: "SHOP" },
+          });
+          if (activeCount <= 1) throw new Error("STORE_LAST_ACTIVE");
+        }
         const openShift = await transaction.registerShift.findFirst({
           where: { organizationId: organization.id, storeId: store.id, closedAt: null },
           select: { id: true },
@@ -263,17 +282,19 @@ export async function setStoreActive(
           },
           select: {
             id: true,
+            role: true,
             storeAssignments: {
               where: {
                 storeId: { not: store.id },
                 store: { active: true },
               },
-              select: { storeId: true },
-              take: 1,
+              select: { storeId: true, store: { select: { type: true } } },
             },
           },
         });
-        if (affectedEmployees.some((employee) => employee.storeAssignments.length === 0)) {
+        if (affectedEmployees.some((employee) => !employee.storeAssignments.some(
+          (assignment) => employee.role !== MembershipRole.WAREHOUSE_STAFF || assignment.store.type === "WAREHOUSE",
+        ))) {
           throw new Error("STORE_EMPLOYEE_ACCESS");
         }
       }
@@ -308,10 +329,16 @@ export async function setStoreActive(
       return { status: "error", message: "That store already has the selected status." };
     }
     if (error instanceof Error && error.message === "STORE_LAST_ACTIVE") {
-      return { status: "error", message: "At least one active store must remain in the organization." };
+      return { status: "error", message: "At least one active shop must remain in the organization." };
     }
     if (error instanceof Error && error.message === "STORE_SHIFT_OPEN") {
       return { status: "error", message: "Close the register shift before deactivating this store." };
+    }
+    if (error instanceof Error && error.message === "STORE_SHIPMENT_IN_TRANSIT") {
+      return { status: "error", message: "Receive or record the loss of all in-transit stock before deactivating this location." };
+    }
+    if (error instanceof Error && error.message === "STORE_PENDING_STOCK_REQUEST") {
+      return { status: "error", message: "Approve or reject pending stock requests before deactivating this location." };
     }
     if (error instanceof Error && error.message === "STORE_EMPLOYEE_ACCESS") {
       return { status: "error", message: "Reassign employees who only have access to this store before deactivating it." };

@@ -1,6 +1,6 @@
 import { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 
-import { buildSalesAccountingRows, parseReportPeriod, toCsvCell } from "@/lib/reporting";
+import { buildSalesAccountingRows, parseReportDateRange, parseReportPeriod, toCsvCell } from "@/lib/reporting";
 import { canManageSupplierInvoices } from "@/lib/permissions";
 import { getWorkspace } from "@/lib/workspace";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +21,14 @@ export async function GET(request: Request) {
 
   const searchParams = new URL(request.url).searchParams;
   const days = parseReportPeriod(searchParams.get("days") ?? undefined);
-  const now = new Date();
-  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const from = searchParams.get("from") ?? undefined;
+  const to = searchParams.get("to") ?? undefined;
+  const range = from || to ? parseReportDateRange(from, to, organization.timezone) : null;
+  if (range && "error" in range) return new Response(range.error, { status: 400 });
+  const currentTime = new Date();
+  const now = range ? new Date(range.end.getTime() - 1) : currentTime;
+  const since = range?.start ?? new Date(currentTime.getTime() - days * 24 * 60 * 60 * 1000);
+  const dateFilter = range ? { gte: since, lt: range.end } : { gte: since, lte: now };
   const paymentStatuses = [PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED];
   const [orders, refunds] = await Promise.all([
     prisma.order.findMany({
@@ -30,7 +36,7 @@ export async function GET(request: Request) {
         organizationId: organization.id,
         storeId: store.id,
         status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED] },
-        payments: { some: { createdAt: { gte: since, lte: now }, status: { in: paymentStatuses } } },
+        payments: { some: { createdAt: dateFilter, status: { in: paymentStatuses } } },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
@@ -40,7 +46,7 @@ export async function GET(request: Request) {
         taxTotal: true,
         total: true,
         payments: {
-          where: { createdAt: { gte: since, lte: now }, status: { in: paymentStatuses } },
+          where: { createdAt: dateFilter, status: { in: paymentStatuses } },
           select: { method: true, amount: true, createdAt: true },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         },
@@ -50,7 +56,7 @@ export async function GET(request: Request) {
       where: {
         organizationId: organization.id,
         storeId: store.id,
-        createdAt: { gte: since, lte: now },
+        createdAt: dateFilter,
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
@@ -62,7 +68,7 @@ export async function GET(request: Request) {
     }),
   ]);
   const sales = orders.flatMap((order) => {
-    const datedPayments = order.payments.filter((payment) => payment.createdAt >= since && payment.createdAt <= now);
+    const datedPayments = order.payments.filter((payment) => payment.createdAt >= since && (range ? payment.createdAt < range.end : payment.createdAt <= now));
     if (!datedPayments.length) return [];
     return [{
       date: datedPayments[0].createdAt,
@@ -92,7 +98,7 @@ export async function GET(request: Request) {
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="sales-accounting-${days}-days.csv"`,
+      "Content-Disposition": `attachment; filename="sales-accounting-${range ? `${range.from}-to-${range.to}` : `${days}-days`}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

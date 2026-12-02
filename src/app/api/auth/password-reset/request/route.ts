@@ -62,9 +62,9 @@ export async function POST(request: Request) {
         resetUrl.search = new URLSearchParams({ token }).toString();
         await sendEmail({
           to: user.email,
-          subject: "Reset your Keta Retail password",
+          subject: "Reset your OmniPOS password",
           text: [
-            "A password reset was requested for your Keta Retail account.",
+            "A password reset was requested for your OmniPOS account.",
             "",
             `Use this link within 30 minutes: ${resetUrl.toString()}`,
             "",

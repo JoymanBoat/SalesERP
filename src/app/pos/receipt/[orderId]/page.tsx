@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ReceiptPrintButton } from "@/components/receipt-print-button";
 import { ReceiptShare } from "@/components/receipt-share";
+import { ReceiptCompanyInfo } from "@/components/receipt-company-info";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { formatGhanaCedis } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +23,7 @@ export default async function PosReceiptPage({
       customer: { select: { firstName: true, lastName: true, email: true, phone: true } },
       items: { orderBy: { id: "asc" } },
       payments: { orderBy: { createdAt: "asc" } },
+      customTaxes: { orderBy: { id: "asc" } },
       refunds: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -39,6 +41,7 @@ export default async function PosReceiptPage({
     },
   });
   if (!order) notFound();
+  const profile = await prisma.organizationProfile.findUnique({ where: { organizationId: organization.id } });
 
   const dateFormatter = new Intl.DateTimeFormat("en-GH", {
     dateStyle: "medium",
@@ -73,7 +76,7 @@ export default async function PosReceiptPage({
 
       <article className="data-panel pos-receipt">
         <div className="receipt-business">
-          <h2>{organization.name}</h2>
+          <ReceiptCompanyInfo name={organization.name} profile={profile} />
           <p>{store.name}</p>
           <span>{dateFormatter.format(order.createdAt)}</span>
           <strong>Receipt · Sale #{order.number}</strong>
@@ -108,6 +111,7 @@ export default async function PosReceiptPage({
               <div><dt>VAT ({order.vatRate.toString()}%)</dt><dd>{money(order.vatTotal.toString())}</dd></div>
               <div><dt>NHIL ({order.nhilRate.toString()}%)</dt><dd>{money(order.nhilTotal.toString())}</dd></div>
               <div><dt>GETFund ({order.getfundRate.toString()}%)</dt><dd>{money(order.getfundTotal.toString())}</dd></div>
+              {order.customTaxes.map((tax) => <div key={tax.id}><dt>{tax.name} ({tax.rate.toString()}%)</dt><dd>{money(tax.amount.toString())}</dd></div>)}
               <div><dt>Total tax</dt><dd>{money(order.taxTotal.toString())}</dd></div>
             </>
           ) : (

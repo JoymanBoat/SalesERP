@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   getBusinessDate,
   getBusinessDateRange,
+  getBusinessDateTime,
   getPreviousBusinessDate,
   getWeeklyNotificationBucket,
 } from "./notification-time";
@@ -37,5 +38,10 @@ describe("notification business dates", () => {
     expect(getPreviousBusinessDate("2026-11-06")).toBe("2026-11-05");
     expect(getWeeklyNotificationBucket("2026-11-06")).toBe("2026-11-02");
     expect(getWeeklyNotificationBucket("2026-11-08")).toBe("2026-11-02");
+  });
+
+  it("finds 9 pm in each business timezone, including daylight saving time", () => {
+    expect(getBusinessDateTime("2026-11-06", "Africa/Accra", 21)).toEqual(new Date("2026-11-06T21:00:00Z"));
+    expect(getBusinessDateTime("2026-03-08", "America/Los_Angeles", 21)).toEqual(new Date("2026-03-09T04:00:00Z"));
   });
 });

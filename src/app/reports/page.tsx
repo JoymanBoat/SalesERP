@@ -4,8 +4,9 @@ import { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/clien
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { formatGhanaCedis } from "@/lib/currency";
 import { canManageSupplierInvoices } from "@/lib/permissions";
+import { getPageCount, parsePage } from "@/lib/pagination";
 import { businessDateInTimeZone } from "@/lib/pos";
-import { buildSalesTrendQuery, calculateCustomerRetentionMetrics, parseReportPeriod, type CustomerRetentionBucket, type SalesTrendBucket } from "@/lib/reporting";
+import { buildSalesTrendQuery, calculateCustomerRetentionMetrics, parseReportDateRange, parseReportPeriod, type CustomerRetentionBucket, type SalesTrendBucket } from "@/lib/reporting";
 import { prisma } from "@/lib/prisma";
 import { getSupplierInvoiceAging } from "@/lib/supplier-invoice-aging";
 import { summarizeSupplierInvoiceAging } from "@/lib/supplier-invoice-aging-csv";
@@ -39,16 +40,28 @@ function getPeriodLabel(days: number) {
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; from?: string; to?: string; page?: string }>;
 }) {
   const { session, membership, organization, store } = await getWorkspace({ feature: "reports", operation: "view" });
-  const { days: rawDays } = await searchParams;
+  const { days: rawDays, from, to, page: rawPage } = await searchParams;
+  const customRange = from || to ? parseReportDateRange(from, to, organization.timezone) : null;
+  if (customRange && "error" in customRange) {
+    return <main><p role="alert">{customRange.error}</p><a href="/reports">Return to reports</a></main>;
+  }
   const days = parseReportPeriod(rawDays);
-  const now = new Date();
-  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-  const businessDate = businessDateInTimeZone(now, organization.timezone);
+  const currentTime = new Date();
+  const since = customRange?.start ?? new Date(currentTime.getTime() - days * 24 * 60 * 60 * 1000);
+  const end = customRange?.end;
+  const now = end ? new Date(end.getTime() - 1) : currentTime;
+  const trendDays = customRange
+    ? Math.round((Date.parse(`${customRange.to}T00:00:00Z`) - Date.parse(`${customRange.from}T00:00:00Z`)) / 86400000) + 1
+    : days;
+  const periodLabel = customRange ? `${customRange.from} to ${customRange.to}` : getPeriodLabel(days);
+  const periodQuery = customRange ? `from=${customRange.from}&to=${customRange.to}` : `days=${days}`;
+  const createdAt = { gte: since, ...(end ? { lt: end } : {}) };
+  const businessDate = businessDateInTimeZone(currentTime, organization.timezone);
   const businessDateStart = new Date(`${businessDate}T00:00:00.000Z`);
-  const orderWhere = { organizationId: organization.id, storeId: store.id, createdAt: { gte: since } };
+  const orderWhere = { organizationId: organization.id, storeId: store.id, createdAt };
   const paidOrderWhere = {
     ...orderWhere,
     status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED] },
@@ -65,7 +78,7 @@ export default async function ReportsPage({
       _count: { _all: true },
     }),
     prisma.refund.aggregate({
-      where: { organizationId: organization.id, storeId: store.id, order: { createdAt: { gte: since } } },
+      where: { organizationId: organization.id, storeId: store.id, order: { createdAt } },
       _sum: { amount: true },
     }),
     prisma.order.count({ where: orderWhere }),
@@ -78,8 +91,8 @@ export default async function ReportsPage({
       by: ["method"],
       where: {
         status: { in: [PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED] },
-        createdAt: { gte: since },
-        order: { organizationId: organization.id, storeId: store.id, createdAt: { gte: since } },
+        createdAt,
+        order: { organizationId: organization.id, storeId: store.id, createdAt },
       },
       _sum: { amount: true },
       _count: { _all: true },
@@ -98,6 +111,7 @@ export default async function ReportsPage({
           ${OrderStatus.REFUNDED}::"OrderStatus"
         )
         AND order_record."createdAt" >= ${since}
+        ${end ? Prisma.sql`AND order_record."createdAt" < ${end}` : Prisma.empty}
       GROUP BY item."productName", item."sku"
       ORDER BY SUM(item."quantity") DESC, SUM(item."lineTotal") DESC
       LIMIT 10
@@ -108,7 +122,8 @@ export default async function ReportsPage({
       timezone: organization.timezone,
       since,
       now,
-      days,
+      days: trendDays,
+      end,
     })),
     prisma.$queryRaw<SupplierPerformanceRow[]>(Prisma.sql`
       SELECT supplier."id" AS "supplierId",
@@ -137,6 +152,7 @@ export default async function ReportsPage({
       WHERE purchase_order."organizationId" = ${organization.id}
         AND purchase_order."storeId" = ${store.id}
         AND purchase_order."createdAt" >= ${since}
+        ${end ? Prisma.sql`AND purchase_order."createdAt" < ${end}` : Prisma.empty}
       GROUP BY supplier."id", supplier."businessName"
       ORDER BY "receivedValue" DESC, "orderCount" DESC, supplier."businessName" ASC
       LIMIT 10
@@ -156,6 +172,7 @@ export default async function ReportsPage({
       WHERE customer."organizationId" = ${organization.id}
         AND order_record."storeId" = ${store.id}
         AND order_record."createdAt" >= ${since}
+        ${end ? Prisma.sql`AND order_record."createdAt" < ${end}` : Prisma.empty}
         AND order_record."status" IN (
           ${OrderStatus.PAID}::"OrderStatus",
           ${OrderStatus.PARTIALLY_REFUNDED}::"OrderStatus",
@@ -169,6 +186,16 @@ export default async function ReportsPage({
   const refundTotal = refunds._sum.amount ?? new Prisma.Decimal(0);
   const salesTotal = grossSales.minus(refundTotal).toString();
   const paidOrderCount = paidSales._count._all;
+  const transactionPageSize = 25;
+  const transactionPageCount = getPageCount(paidOrderCount, transactionPageSize);
+  const transactionPage = Math.min(parsePage(rawPage), transactionPageCount);
+  const transactions = await prisma.order.findMany({
+    where: paidOrderWhere,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (transactionPage - 1) * transactionPageSize,
+    take: transactionPageSize,
+    select: { id: true, number: true, createdAt: true, status: true, total: true },
+  });
   const customerRetention = calculateCustomerRetentionMetrics(customerRetentionRows);
   const averageOrder = paidOrderCount > 0
     ? formatGhanaCedis((Number(salesTotal) / paidOrderCount).toFixed(2))
@@ -199,7 +226,7 @@ export default async function ReportsPage({
           <h1>Reports &amp; insights</h1>
           <p className="header-note">Sales and payment activity for {store.name}, based on saved transactions.</p>
         </div>
-        <div className="header-store">{getPeriodLabel(days)}<span>Ghana · {organization.currency}</span></div>
+        <div className="header-store">{periodLabel}<span>Ghana · {organization.currency}</span></div>
       </header>
 
       <form className="report-period-form" action="/reports" method="get">
@@ -209,23 +236,26 @@ export default async function ReportsPage({
           <option value="30">Last 30 days</option>
           <option value="90">Last 90 days</option>
         </select>
+        <label>From date<input type="date" name="from" defaultValue={customRange?.from ?? ""} /></label>
+        <label>To date<input type="date" name="to" defaultValue={customRange?.to ?? ""} /></label>
         <button className="button-primary" type="submit">Update report</button>
-        <a className="report-export-link" href={`/reports/export?days=${days}`}>Download sales CSV</a>
-        {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href={`/reports/accounting-export?days=${days}`}>Download sales &amp; refunds export</a>}
-        {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href={`/reports/tax-export?days=${days}`}>Download tax snapshots</a>}
+        {customRange && <a className="report-export-link" href={`/reports?days=${days}`}>Clear dates</a>}
+        <a className="report-export-link" href={`/reports/export?${periodQuery}`}>Download sales CSV</a>
+        {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href={`/reports/accounting-export?${periodQuery}`}>Download sales &amp; refunds export</a>}
+        {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href={`/reports/tax-export?${periodQuery}`}>Download tax snapshots</a>}
         {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href="/reports/supplier-invoice-aging">Download supplier invoice aging CSV</a>}
         {canManageSupplierInvoices(membership.role) && <a className="report-export-link" href="/reports/supplier-invoice-aging?detail=invoices">Download invoice aging details</a>}
-        <span>Orders created from {new Intl.DateTimeFormat("en-GH", {
+        <span>{customRange ? `Dates are inclusive in ${organization.timezone}.` : <>Orders created from {new Intl.DateTimeFormat("en-GH", {
           dateStyle: "medium",
           timeZone: organization.timezone,
-        }).format(since)}</span>
+        }).format(since)}</>}</span>
       </form>
       {canManageSupplierInvoices(membership.role) && (
         <p className="register-shift-disclaimer">Exports are operational summaries, not a general ledger or tax filing. Tax snapshots show the saved combined rate, VAT/NHIL/GETFund component snapshots and item tax treatments from each sale (orders before component tracking show combined tax only); refunds are listed separately because refund tax allocations are not stored. Review source receipts and current tax guidance before filing; this is not tax advice or a compliance statement (see <a href="https://gra.gov.gh/domestic-tax/tax-types/vat/" target="_blank" rel="noreferrer">GRA</a>).</p>
       )}
 
       <div className="section-heading">
-        <div><p className="eyebrow">Store performance</p><h2>{getPeriodLabel(days)}</h2></div>
+        <div><p className="eyebrow">Store performance</p><h2>{periodLabel}</h2></div>
         <span className="data-source-note">Live transaction data</span>
       </div>
       <section className="metric-grid" aria-label="Sales report summary">
@@ -236,13 +266,48 @@ export default async function ReportsPage({
         <article className="metric-card"><p>All orders</p><strong>{orderCount.toLocaleString("en-GH")}</strong><span>Including open and cancelled orders</span></article>
       </section>
 
+      <section className="report-panel" aria-labelledby="report-transactions-heading">
+        <div className="report-panel-heading">
+          <div><p className="eyebrow">Sales</p><h2 id="report-transactions-heading">Transactions</h2></div>
+          <span>{periodLabel} · {store.name}</span>
+        </div>
+        {transactions.length > 0 ? (
+          <>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>Sale</th><th>Date</th><th>Status</th><th>Total</th></tr></thead>
+                <tbody>
+                  {transactions.map((transaction) => (
+                    <tr key={transaction.id}>
+                      <td>#{transaction.number}</td>
+                      <td>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(transaction.createdAt)}</td>
+                      <td>{transaction.status.replaceAll("_", " ")}</td>
+                      <td>{formatGhanaCedis(transaction.total.toString())}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {transactionPageCount > 1 && (
+              <nav className="customer-directory-pagination" aria-label="Report transaction pages">
+                <span>Page {transactionPage} of {transactionPageCount}</span>
+                <div>
+                  {transactionPage > 1 && <a className="button-quiet" href={`/reports?${periodQuery}&page=${transactionPage - 1}#report-transactions-heading`}>Previous</a>}
+                  {transactionPage < transactionPageCount && <a className="button-quiet" href={`/reports?${periodQuery}&page=${transactionPage + 1}#report-transactions-heading`}>Next</a>}
+                </div>
+              </nav>
+            )}
+          </>
+        ) : <p className="report-empty">No completed sales were recorded in this period.</p>}
+      </section>
+
       <section className="report-panel sales-trend-panel" aria-labelledby="sales-trend-heading">
         <div className="report-panel-heading">
           <div><p className="eyebrow">Revenue trend</p><h2 id="sales-trend-heading">Net sales over time</h2></div>
-          <span>{days === 7 ? "Daily" : "Weekly"} · {organization.currency}</span>
+          <span>{trendDays <= 7 ? "Daily" : "Weekly"} · {organization.currency}</span>
         </div>
         {paidOrderCount > 0 ? (
-          <div className="sales-trend-chart" role="img" aria-label={`Net sales chart for the last ${days} days`}>
+          <div className="sales-trend-chart" role="img" aria-label={`Net sales chart for ${periodLabel}`}>
             {salesOverTime.map((period) => {
               const revenue = Number(period.revenue);
               const height = maxPeriodRevenue > 0 ? Math.max((revenue / maxPeriodRevenue) * 100, 3) : 0;
@@ -264,7 +329,7 @@ export default async function ReportsPage({
       <section className="report-panel supplier-performance-panel" aria-labelledby="supplier-performance-heading">
         <div className="report-panel-heading">
           <div><p className="eyebrow">Supplier purchasing</p><h2 id="supplier-performance-heading">Supplier performance</h2></div>
-          <span>{getPeriodLabel(days)} · received inventory value</span>
+          <span>{periodLabel} · received inventory value</span>
         </div>
         {supplierPerformance.length ? (
           <div className="table-scroll">
@@ -400,7 +465,7 @@ export default async function ReportsPage({
       <section className="report-panel customer-retention-panel" aria-labelledby="customer-retention-heading">
         <div className="report-panel-heading">
           <div><p className="eyebrow">Customer activity</p><h2 id="customer-retention-heading">Repeat customer activity</h2></div>
-          <span>{getPeriodLabel(days)} · completed sales</span>
+          <span>{periodLabel} · completed sales</span>
         </div>
         <div className="customer-retention-metrics">
           <div><span>Customers with a completed sale</span><strong>{customerRetention.activeCustomerCount.toLocaleString("en-GH")}</strong></div>

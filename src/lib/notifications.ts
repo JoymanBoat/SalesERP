@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import {
   getBusinessDate,
   getBusinessDateRange,
+  getBusinessDateTime,
   getPreviousBusinessDate,
   getWeeklyNotificationBucket,
 } from "@/lib/notification-time";
@@ -180,14 +181,15 @@ async function getInvoiceDrafts(store: StoreContext, businessDate: string) {
 }
 
 async function getDailySalesDraft(store: StoreContext, businessDate: string): Promise<NotificationDraft> {
-  const { start, end } = getBusinessDateRange(businessDate, store.organization.timezone);
+  const { start } = getBusinessDateRange(businessDate, store.organization.timezone);
+  const end = getBusinessDateTime(businessDate, store.organization.timezone, 21);
   const [sales, refunds] = await Promise.all([
     prisma.order.aggregate({
       where: {
         organizationId: store.organizationId,
         storeId: store.id,
         status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED] },
-        createdAt: { gte: start, lt: end },
+        payments: { some: { createdAt: { gte: start, lt: end }, status: { in: ["SUCCEEDED", "PARTIALLY_REFUNDED", "REFUNDED"] } } },
       },
       _sum: { total: true },
       _count: { _all: true },
@@ -201,14 +203,26 @@ async function getDailySalesDraft(store: StoreContext, businessDate: string): Pr
       _sum: { amount: true },
     }),
   ]);
+  const zeroValueCompletions = await prisma.auditLog.findMany({
+    where: { organizationId: store.organizationId, action: "pos.sale_completed", entityType: "Order", createdAt: { gte: start, lt: end }, details: { path: ["total"], equals: "0" } },
+    select: { entityId: true },
+  });
+  const zeroValueOrderIds = zeroValueCompletions.flatMap(({ entityId }) => entityId ? [entityId] : []);
+  const zeroValueSales = zeroValueOrderIds.length ? await prisma.order.count({
+    where: {
+      id: { in: zeroValueOrderIds }, organizationId: store.organizationId, storeId: store.id, total: 0,
+      status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_REFUNDED, OrderStatus.REFUNDED] },
+      payments: { none: { createdAt: { gte: start, lt: end }, status: { in: ["SUCCEEDED", "PARTIALLY_REFUNDED", "REFUNDED"] } } },
+    },
+  }) : 0;
   const totalSales = sales._sum.total ?? new Prisma.Decimal(0);
   const refunded = refunds._sum.amount ?? new Prisma.Decimal(0);
   const netSales = totalSales.minus(refunded);
   return {
     type: NotificationType.DAILY_SALES_SUMMARY,
-    eventKey: `daily-sales:${store.id}:${businessDate}`,
-    title: `Daily sales summary · ${businessDate}`,
-    body: `${sales._count._all.toLocaleString("en-GH")} completed sales · net ${formatGhanaCedis(netSales.toString())} after ${formatGhanaCedis(refunded.toString())} in refunds.`,
+    eventKey: `daily-sales-21:${store.id}:${businessDate}`,
+    title: `Daily sales summary · ${businessDate} to 9:00 pm`,
+    body: `${(sales._count._all + zeroValueSales).toLocaleString("en-GH")} sales completed from midnight to 9:00 pm · net ${formatGhanaCedis(netSales.toString())} after ${formatGhanaCedis(refunded.toString())} in refunds during that period.`,
     href: "/reports",
   };
 }
@@ -279,7 +293,7 @@ async function deliverPendingEmailNotifications() {
           notification.body,
           "",
           `${notification.organization.name} · ${notification.store.name}`,
-          `Open in SalesERP: ${link}`,
+          `Open in OmniPOS: ${link}`,
         ].join("\n"),
       });
       await prisma.inAppNotification.updateMany({
@@ -304,7 +318,8 @@ export async function runScheduledNotifications(now = new Date(), deliveryOnly =
   let created = 0;
   for (const organization of organizations) {
     const currentBusinessDate = getBusinessDate(now, organization.timezone);
-    const summaryDate = getPreviousBusinessDate(currentBusinessDate);
+    const todayCutoff = getBusinessDateTime(currentBusinessDate, organization.timezone, 21);
+    const summaryDate = now >= todayCutoff ? currentBusinessDate : getPreviousBusinessDate(currentBusinessDate);
     for (const activeStore of organization.stores) {
       const store: StoreContext = { ...activeStore, organizationId: organization.id, organization };
       const [lowStock, followUps, invoices, salesSummary] = await Promise.all([

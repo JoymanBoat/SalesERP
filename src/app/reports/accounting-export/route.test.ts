@@ -110,4 +110,17 @@ describe("GET /reports/accounting-export", () => {
     expect(findOrders).not.toHaveBeenCalled();
     expect(findRefunds).not.toHaveBeenCalled();
   });
+
+  it("uses the requested business-date boundaries for sales and refunds", async () => {
+    getWorkspace.mockResolvedValue({
+      organization: { id: "org-1", currency: "GHS", timezone: "Africa/Accra" },
+      store: { id: "store-1" },
+      membership: { role: MembershipRole.ACCOUNTANT },
+    });
+    const response = await GET(new Request("http://localhost/reports/accounting-export?from=2026-11-01&to=2026-11-02"));
+    expect(response.status).toBe(200);
+    const bounds = { gte: new Date("2026-11-01T00:00:00Z"), lt: new Date("2026-11-03T00:00:00Z") };
+    expect(findOrders.mock.calls[0][0].where.payments.some.createdAt).toEqual(bounds);
+    expect(findRefunds.mock.calls[0][0].where.createdAt).toEqual(bounds);
+  });
 });

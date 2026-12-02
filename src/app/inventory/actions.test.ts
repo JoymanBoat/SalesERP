@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auditCreate, findLevel, findStore, findVariant, getWorkspace, inventoryUpsert, movementCreate, movementCreateMany, queryRaw, revalidatePath, transferCreate, transaction, updateMany } = vi.hoisted(() => ({
+const { auditCreate, findLevel, findStore, findVariant, getWorkspace, locationAccess, inventoryUpsert, movementCreate, movementCreateMany, queryRaw, revalidatePath, transferCreate, transaction, updateMany } = vi.hoisted(() => ({
   auditCreate: vi.fn(),
   findLevel: vi.fn(),
   findStore: vi.fn(),
   findVariant: vi.fn(),
   getWorkspace: vi.fn(),
+  locationAccess: vi.fn(),
   inventoryUpsert: vi.fn(),
   movementCreate: vi.fn(),
   movementCreateMany: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/lib/workspace", () => ({
   getMutationWorkspace: (_formData: FormData, options: unknown) => getWorkspace(options),
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("@/lib/location-access", () => ({ getCurrentLocationAccess: locationAccess }));
 
 import { MembershipRole } from "@prisma/client";
 import {
@@ -36,8 +38,6 @@ import {
 } from "./actions";
 
 const variantId = "clh1p2s3t0000qwertyuiopas";
-const sourceStoreId = "clh1p2s3t0002qwertyuiopas";
-const targetStoreId = "clh1p2s3t0003qwertyuiopas";
 const previousState = { status: "idle" as const, message: "" };
 
 function adjustmentForm(quantityDelta = "-2") {
@@ -70,15 +70,6 @@ function reorderPointForm(expectedReorderPoint = "5", reorderPoint = "8") {
   formData.set("variantId", variantId);
   formData.set("expectedReorderPoint", expectedReorderPoint);
   formData.set("reorderPoint", reorderPoint);
-  return formData;
-}
-
-function transferForm(toStoreId = targetStoreId, quantity = "4") {
-  const formData = new FormData();
-  formData.set("variantId", variantId);
-  formData.set("toStoreId", toStoreId);
-  formData.set("quantity", quantity);
-  formData.set("reason", "Balance branch stock");
   return formData;
 }
 
@@ -226,7 +217,28 @@ describe("adjustInventory", () => {
 });
 
 describe("writeOffDamagedStock", () => {
-  beforeEach(setupInventoryTransaction);
+  beforeEach(() => {
+    setupInventoryTransaction();
+    getWorkspace.mockResolvedValue({
+      organization: { id: "org-1", allowNegativeStock: false },
+      membership: { role: MembershipRole.OWNER, userId: "user-1" },
+      store: { id: "store-1", name: "Accra Central" },
+    });
+    locationAccess.mockResolvedValue({ member: { role: MembershipRole.OWNER } });
+  });
+
+  it("denies inventory managers and revoked access without changing stock", async () => {
+    getWorkspace.mockResolvedValueOnce({
+      organization: { id: "org-1" },
+      membership: { role: MembershipRole.INVENTORY_MANAGER, userId: "user-1" },
+      store: { id: "store-1" },
+    });
+    expect(await writeOffDamagedStock(previousState, damagedStockForm())).toMatchObject({ status: "error", message: expect.stringContaining("approval") });
+    expect(transaction).not.toHaveBeenCalled();
+    locationAccess.mockResolvedValueOnce(null);
+    expect(await writeOffDamagedStock(previousState, damagedStockForm())).toMatchObject({ status: "error", message: expect.stringContaining("changed") });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
 
   it("writes off only available units and records a damage movement and audit event", async () => {
     const result = await writeOffDamagedStock(previousState, damagedStockForm());
@@ -404,114 +416,10 @@ describe("updateInventoryReorderPoint", () => {
   });
 
   describe("transferInventory", () => {
-    beforeEach(() => {
-      setupInventoryTransaction();
-      getWorkspace.mockResolvedValue({
-        organization: { id: "org-1", allowNegativeStock: false },
-        membership: { role: MembershipRole.INVENTORY_MANAGER, userId: "user-1" },
-        store: { id: sourceStoreId, name: "Accra Central" },
+    it("rejects the obsolete immediate-transfer action", async () => {
+      expect(await transferInventory()).toMatchObject({
+        status: "error", message: expect.stringContaining("destination confirmation"),
       });
-      findStore.mockResolvedValue({ id: targetStoreId, name: "Osu" });
-    });
-
-    it("transfers available stock atomically with paired movements and an audit event", async () => {
-      const result = await transferInventory(previousState, transferForm());
-
-      expect(result).toEqual({ status: "success", message: "4 units transferred successfully." });
-      expect(findStore).toHaveBeenCalledWith({
-        where: { id: targetStoreId, organizationId: "org-1", active: true },
-        select: { id: true, name: true },
-      });
-      expect(findVariant).toHaveBeenCalledWith({
-        where: { id: variantId, organizationId: "org-1", product: { archivedAt: null } },
-        select: { id: true, sku: true, product: { select: { name: true } } },
-      });
-      expect(queryRaw).toHaveBeenCalledOnce();
-      expect(findLevel).toHaveBeenCalledWith({
-        where: { organizationId: "org-1", storeId: sourceStoreId, variantId },
-      });
-      expect(transferCreate).toHaveBeenCalledWith({
-        data: {
-          organizationId: "org-1",
-          fromStoreId: sourceStoreId,
-          toStoreId: targetStoreId,
-          variantId,
-          createdById: "user-1",
-          quantity: 4,
-          reason: "Balance branch stock",
-        },
-      });
-      expect(updateMany).toHaveBeenCalledWith({
-        where: {
-          id: "level-1",
-          organizationId: "org-1",
-          storeId: sourceStoreId,
-          quantity: { gte: 7 },
-          reserved: 3,
-        },
-        data: { quantity: { decrement: 4 } },
-      });
-      expect(inventoryUpsert).toHaveBeenCalledWith({
-        where: { storeId_variantId: { storeId: targetStoreId, variantId } },
-        create: { organizationId: "org-1", storeId: targetStoreId, variantId, quantity: 4 },
-        update: { quantity: { increment: 4 } },
-      });
-      expect(movementCreateMany).toHaveBeenCalledWith({
-        data: [
-          expect.objectContaining({
-            organizationId: "org-1",
-            storeId: sourceStoreId,
-            variantId,
-            type: "TRANSFER_OUT",
-            quantityDelta: -4,
-            reason: "Transfer to Osu: Balance branch stock",
-            reference: "transfer-1",
-          }),
-          expect.objectContaining({
-            organizationId: "org-1",
-            storeId: targetStoreId,
-            variantId,
-            type: "TRANSFER_IN",
-            quantityDelta: 4,
-            reason: "Transfer from Accra Central: Balance branch stock",
-            reference: "transfer-1",
-          }),
-        ],
-      });
-      expect(auditCreate).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          action: "inventory.transferred",
-          entityType: "StockTransfer",
-          entityId: "transfer-1",
-          details: expect.objectContaining({
-            fromStoreId: sourceStoreId,
-            toStoreId: targetStoreId,
-            quantity: 4,
-            reason: "Balance branch stock",
-          }),
-        }),
-      });
-    });
-
-    it("rejects transfers that exceed available stock and source-equals-destination requests", async () => {
-      findLevel.mockResolvedValueOnce({
-        id: "level-1",
-        quantity: 6,
-        reserved: 3,
-        variant: { sku: "SKU-1", product: { name: "Product One", archivedAt: null } },
-      });
-      const unavailable = await transferInventory(previousState, transferForm(targetStoreId, "4"));
-
-      expect(unavailable.message).toContain("not enough available stock");
-      expect(transferCreate).not.toHaveBeenCalled();
-      expect(inventoryUpsert).not.toHaveBeenCalled();
-      expect(movementCreateMany).not.toHaveBeenCalled();
-
-      const previousTransactionCalls = transaction.mock.calls.length;
-      const sameStore = await transferInventory(previousState, transferForm(sourceStoreId, "1"));
-
-      expect(sameStore.message).toContain("different from the active source store");
-      expect(transaction).toHaveBeenCalledTimes(previousTransactionCalls);
     });
   });
 

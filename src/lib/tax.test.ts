@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { productInputSchema } from "./validation";
-import { GRA_TAX_INFORMATION_URL, isTaxTreatment, resolveTaxRatesAt, sumTaxRates, TAX_DISCLAIMER } from "./tax";
+import { GRA_TAX_INFORMATION_URL, isTaxTreatment, resolveCustomTaxRatesAt, resolveTaxRatesAt, sumTaxRates, taxScheduleWithinLimit, TAX_DISCLAIMER } from "./tax";
 
 describe("tax configuration helpers", () => {
   it("defaults every component to zero before configuration", () => {
@@ -23,6 +23,16 @@ describe("tax configuration helpers", () => {
     expect(sumTaxRates({ vat: "15.00", nhil: "2.50", getfund: "2.50" })).toBe("20.00");
     expect(isTaxTreatment("RELIEVED")).toBe(true);
     expect(isTaxTreatment("OTHER")).toBe(false);
+  });
+
+  it("applies additional taxes on the start date but not the exclusive end date and checks future combinations", () => {
+    const history = [{ component: "VAT" as const, rate: "95.00", effectiveFrom: "2026-01-01" }];
+    const custom = [{ id: "a", name: "Levy", rate: "6.00", effectiveFrom: "2026-11-01", endsBefore: "2026-12-01" }];
+    expect(resolveCustomTaxRatesAt(custom, "2026-10-31")).toEqual([]);
+    expect(resolveCustomTaxRatesAt(custom, "2026-11-01")).toHaveLength(1);
+    expect(resolveCustomTaxRatesAt(custom, "2026-12-01")).toEqual([]);
+    expect(taxScheduleWithinLimit(history, custom)).toBe(false);
+    expect(taxScheduleWithinLimit(history, [{ ...custom[0], rate: "5.00" }])).toBe(true);
   });
 
   it("accepts only known product tax treatments and defaults to standard", () => {

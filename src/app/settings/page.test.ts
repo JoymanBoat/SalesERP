@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     category: { findMany: findCategories },
     taxRateSetting: { findMany: findTaxRates },
+    customTaxSetting: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 vi.mock("@/components/workspace-shell", () => ({
@@ -32,6 +33,8 @@ vi.mock("@/components/pos-settings-form", async () => {
 });
 
 import SettingsPage from "./page";
+import TaxSettingsPage from "./taxes/page";
+import CategorySettingsPage from "./categories/page";
 
 describe("Settings page", () => {
   beforeEach(() => {
@@ -52,16 +55,45 @@ describe("Settings page", () => {
     };
   }
 
-  it("shows tax setup and categories to owners using the business-date rates", async () => {
+  it("shows owners links to separate settings pages", async () => {
     getWorkspace.mockResolvedValue(workspace(MembershipRole.OWNER));
     const markup = renderToStaticMarkup(await SettingsPage());
     expect(getWorkspace).toHaveBeenCalledWith({
-      allowedRoles: [MembershipRole.OWNER, MembershipRole.MANAGER],
-      feature: "pos",
+      allowedRoles: [MembershipRole.OWNER, MembershipRole.MANAGER, MembershipRole.ACCOUNTANT],
       operation: "view",
     });
-    expect(markup).toContain("Tax setup");
-    expect(markup).toContain("Category management");
+    expect(markup).toContain('href="/settings/company"');
+    expect(markup).toContain('href="/settings/taxes"');
+    expect(markup).toContain('href="/settings/categories"');
+    expect(markup).toContain('href="/settings/expense-categories"');
+    expect(findTaxRates).not.toHaveBeenCalled();
+    expect(findCategories).not.toHaveBeenCalled();
+  });
+
+  it("shows managers tax and expense settings", async () => {
+    getWorkspace.mockResolvedValue(workspace(MembershipRole.MANAGER));
+    const markup = renderToStaticMarkup(await SettingsPage());
+    expect(markup).toContain('href="/settings/taxes"');
+    expect(markup).toContain('href="/settings/expense-categories"');
+    expect(markup).not.toContain('href="/settings/company"');
+    expect(markup).not.toContain('href="/settings/categories"');
+    expect(findCategories).not.toHaveBeenCalled();
+  });
+
+  it("shows accountants expense categories but not POS settings", async () => {
+    getWorkspace.mockResolvedValue(workspace(MembershipRole.ACCOUNTANT));
+    const markup = renderToStaticMarkup(await SettingsPage());
+    expect(markup).toContain('href="/settings/expense-categories"');
+    expect(markup).not.toContain('href="/settings/taxes"');
+    expect(markup).not.toContain('href="/settings/company"');
+    expect(markup).not.toContain('href="/settings/categories"');
+  });
+
+  it("keeps effective tax rates and history on the tax page for owners and managers", async () => {
+    getWorkspace.mockResolvedValue(workspace(MembershipRole.MANAGER));
+    const markup = renderToStaticMarkup(await TaxSettingsPage());
+    expect(getWorkspace).toHaveBeenCalledWith({ allowedRoles: [MembershipRole.OWNER, MembershipRole.MANAGER], feature: "pos", operation: "view" });
+    expect(markup).toContain("Tax controls");
     expect(taxForm).toHaveBeenCalledWith(expect.objectContaining({
       rates: { vat: "15.00", nhil: "0.00", getfund: "0.00" },
       history: expect.arrayContaining([expect.objectContaining({ component: "VAT", rate: "20.00", effectiveFrom: "2999-01-01" })]),
@@ -69,11 +101,11 @@ describe("Settings page", () => {
     expect(findTaxRates).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-1" } }));
   });
 
-  it("shows managers tax setup without owner-only category management", async () => {
-    getWorkspace.mockResolvedValue(workspace(MembershipRole.MANAGER));
-    const markup = renderToStaticMarkup(await SettingsPage());
-    expect(markup).toContain("Tax controls");
-    expect(markup).not.toContain("Category management");
-    expect(findCategories).not.toHaveBeenCalled();
+  it("requires owner access and fetches only the current organization's categories", async () => {
+    getWorkspace.mockResolvedValue(workspace(MembershipRole.OWNER));
+    const markup = renderToStaticMarkup(await CategorySettingsPage());
+    expect(getWorkspace).toHaveBeenCalledWith({ allowedRoles: [MembershipRole.OWNER], feature: "pos", operation: "view" });
+    expect(markup).toContain("Category management");
+    expect(findCategories).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-1" } }));
   });
 });

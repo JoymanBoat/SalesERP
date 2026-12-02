@@ -1,6 +1,6 @@
-# Keta Retail user manual
+# OmniPOS user manual
 
-This manual explains how to set up and use Keta Retail for day-to-day retail operations. Features and available actions depend on your access role, store and register assignments, and deployment configuration.
+This manual covers day-to-day operations, business administration, and technical operations. Features and available actions depend on your role, location and register assignments, subscription, and deployment configuration.
 
 ## Contents
 
@@ -18,11 +18,16 @@ This manual explains how to set up and use Keta Retail for day-to-day retail ope
 12. [Daily checklist](#12-daily-checklist)
 13. [Troubleshooting](#13-troubleshooting)
 14. [Current limitations and safety](#14-current-limitations-and-safety)
+15. [Expenses](#15-expenses)
+16. [Warehouses and stock transfers](#16-warehouses-and-stock-transfers)
+17. [Business administration](#17-business-administration)
+18. [Technical operations](#18-technical-operations)
 
 ## 1. Getting started
 
 ### Open the application
 
+- For the current hosted business, open [apps.omniposafrica.com](https://apps.omniposafrica.com) over HTTPS. Sign in with your own account.
 - On the computer hosting the application, open `http://localhost:3000` if it is running on the default port.
 - On a phone or another computer on the same local network, use `http://<laptop-ip-address>:3000`. For example, if the laptop's current Wi-Fi address is `192.168.0.100`, open `http://192.168.0.100:3000`. The address can change, so check the laptop's current Wi-Fi IPv4 address if it stops working.
 - `localhost` on a phone refers to the phone itself, not the laptop. Both devices must be able to reach each other, and the laptop's firewall must allow the connection. Ask the person managing the laptop for help.
@@ -39,6 +44,7 @@ The local HTTP connection is **not encrypted**. Use it only for isolated testing
 5. If an error appears, read it and correct the indicated issue. If the connection is interrupted after submission, try signing in before attempting to register again: the request may have completed even though the response did not reach your device.
 
 Registration creates the owner account, organization, first store and its Main register together. New businesses default to Ghana cedis (GHS) and the `Africa/Accra` business timezone.
+An email verification link is sent when email delivery is configured. If needed, request another from `/verify-email`; links expire after 24 hours.
 
 ### Sign in and sign out
 
@@ -59,7 +65,7 @@ The request confirmation is deliberately the same whether an account exists or n
 
 ## 2. Navigating and access roles
 
-The workspace navigation includes **Overview**, **Products**, **Inventory**, **Customers**, **Suppliers**, **Purchasing**, **Point of sale**, **Register shifts**, **Reports** and **Notifications**. Additional management pages appear when your role permits them.
+The workspace navigation includes **Overview**, **Products**, **Inventory**, **Customers**, **Suppliers**, **Purchasing**, **Point of sale**, **Register shifts**, **Reports** and **Notifications**. **Expenses** appears for owners, managers and accountants. Other management pages appear when your role permits them. On a phone, open **Menu** to access the navigation.
 
 Select your working store and POS register using the sidebar selectors when you have more than one available. Check both selections before recording stock, purchases, sales or reports: many records are scoped to the selected store, and POS activity is scoped to the selected register and its open shift.
 
@@ -69,8 +75,9 @@ Select your working store and POS register using the sidebar selectors when you 
 | Manager | Manage catalog, inventory, suppliers, purchasing, promotions, gift cards, tax settings and POS management tasks. |
 | Cashier | Operate an assigned register and manage customers. |
 | Inventory manager | Manage catalog, stock, suppliers and purchasing. |
-| Accountant | Manage supplier invoices, payments and credits, and access financial reports and exports. |
+| Accountant | Manage expenses, supplier invoices, payments and credits, and access financial reports and exports. |
 | Customer support | Manage customer records. |
+| Warehouse staff | Receive supplier orders, dispatch and receive transfers, and request stock changes at assigned warehouses. |
 
 This table highlights common permissions, not every screen or action. Owners and managers can perform sensitive POS actions such as manual discounts, held-sale voids, refunds and returns. If a button is missing or access is denied, ask the owner to check your role and assignments rather than sharing another person's account.
 
@@ -80,12 +87,12 @@ These pages are available to the owner.
 
 ### Manage stores and registers
 
-1. Open **Stores** to create or edit a location. Enter its name and unique store code.
+1. Open **Stores** to create or edit a location. Under **Add a location**, choose **Shop** or **Warehouse** and enter its name and unique code.
 2. Open **POS registers** to create or manage named stations for a store. Each store starts with a Main register.
 3. Employees must be assigned to an active store and, for POS work, an active register in that store. Owners can access all active stores and registers.
 4. Use the sidebar selectors to change the current store or register.
 
-Deactivation retains historical records. A store or register with an open shift cannot be deactivated; other safeguards prevent removing the last active store/register or leaving employees without an active store.
+Deactivation retains historical records. An open shift, unresolved transfer, pending stock request or employee with no other active assigned location can prevent deactivation. At least one shop and one active register per store must remain.
 
 ### Invite a new employee
 
@@ -125,7 +132,7 @@ Authorized inventory staff can:
 - Record stock adjustments with a reason.
 - Enter a physical count and reconcile it against the displayed quantity. If stock changed since the form was opened, refresh the data and recount before retrying.
 - Record a damaged-stock write-off.
-- Transfer available stock to another active store.
+- Dispatch available stock to another active location; the destination must confirm receipt. See [Warehouses and stock transfers](#16-warehouses-and-stock-transfers).
 - Set a reorder point and review inventory movement history.
 
 Stock reserved by held sales is not available for other sales, transfers or write-offs. A held sale releases its reservation on checkout or when an authorized user voids it.
@@ -168,11 +175,13 @@ Search and filters help locate open, overdue and follow-up-due orders and invoic
 3. If applicable, enter a valid promotion code, authorized manual discount, or customer loyalty points. These discount options cannot be combined. If a gift card is being used, enter its full code.
 4. Review the subtotal, discount, tax and total. Select **Save as held cart**. The server validates the cart and reserves tracked stock. Saving also applies the entered gift card up to the amount available.
 5. Once the cart is saved, check the gift-card amount and cash remaining, enter **Cash received**, and select **Complete sale**. Checkout revalidates the sale and records payment. Wait for confirmation before taking the next action.
-6. Select **Open sale receipt** to view or print it. To share it, ask for the customer's phone number and permission, choose **Prepare receipt link**, then open SMS or WhatsApp and confirm sending the prepared message. The phone number is optional. Anyone with the link can view the receipt for 30 days; don't forward it to others. Sending is done in your device's messaging app and is not confirmed by Keta Retail.
+6. Select **Open sale receipt** to view or print it. To share it, ask for the customer's phone number and permission, choose **Prepare receipt link**, then open SMS or WhatsApp and confirm sending the prepared message. The phone number is optional. Anyone with the link can view the receipt for 30 days; don't forward it to others. Sending is done in your device's messaging app and is not confirmed by OmniPOS.
 
 The receipt link must use a publicly reachable HTTPS `AUTH_URL` for customers outside the local network. Local HTTP is only for test data and test passwords, not real customer data. Automated SMS, WhatsApp and mobile-money integrations are not yet available.
 
 Only recorded cash and stored-value gift cards are supported as settlement in this version. Card terminals, mobile-money providers and online payments are not integrated. Do not record an external payment as cash unless your business has an appropriate separate process.
+
+Use **Back to point of sale** on Transaction history, Register shifts or Gift cards to return to the POS page.
 
 ### Hold or resume a cart
 
@@ -197,6 +206,8 @@ Owners and managers can open **Point of sale** transaction history, find the com
 
 Refunds and returns cannot exceed the remaining eligible value or quantity. Gift-card-funded portions are restored to the original gift card; only cash-funded portions affect register cash. An open shift and the appropriate register permissions are required. Follow your business's own approval and customer-service procedures.
 
+Cashiers can submit a refund or return request from transaction history, or request a held-cart void from Point of sale. No transaction changes when a request is submitted. An owner or manager opens **Point of sale → Approvals**, selects the request's location and register, reviews the details, and approves or rejects it. Approval performs the operation immediately; if the sale or stock has changed, review the error and submit a fresh request when appropriate. Cashiers can check their request status on the approvals page.
+
 ## 9. Promotions, loyalty and gift cards
 
 ### Promotions
@@ -220,7 +231,7 @@ Cards remain usable through their expiry date in the business timezone; expired 
 
 ## 10. Tax settings
 
-Owners and managers configure **VAT**, **NHIL** and **GETFund** rates and their effective date under **Settings → Tax setup**. Review **Rate history** after saving. New rates default to zero until configured. Item category management in Settings remains owner-only.
+Owners and managers configure **VAT**, **NHIL** and **GETFund** rates and their effective date under **Settings → Taxes**. Review **Rate history** after saving. New rates default to zero until configured. Named additional percentage taxes can also be scheduled there. Item category management in Settings remains owner-only. Use **Back to settings** to return from a settings page.
 
 Set each product's tax treatment on **Products**. Only **Standard** products receive the configured tax components; **Zero-rated**, **Exempt** and **Relieved** products receive zero tax in the application. Components are calculated separately on the same post-discount taxable base and saved with the sale.
 
@@ -230,7 +241,7 @@ These settings and exports are operational tools, **not tax advice or a guarante
 
 ### Reports
 
-Open **Reports**, confirm the store, and select a 7-, 30- or 90-day period. Reports include sales trends, refunds, product performance, payment methods, supplier performance and repeat-customer summaries. Available exports include sales trends, sales/refunds and tax snapshots. Owners, managers and accountants can access financial exports and supplier invoice aging, including invoice detail.
+Open **Reports**, confirm the store, and select a 7-, 30- or 90-day period, or enter a start and end date and select **Update report**. Custom dates are inclusive in the business timezone. Reports include sales trends, refunds, product performance, payment methods, supplier performance and repeat-customer summaries. Available exports include sales trends, sales/refunds and tax snapshots. Owners, managers and accountants can access financial exports and supplier invoice aging, including invoice detail. Invoice aging is as of today, regardless of the selected sales period.
 
 Exports are operational summaries, not a general ledger or tax return. Refund tax allocation is not inferred in the tax export. Review source receipts and obtain professional advice before relying on them for accounting or filing.
 
@@ -238,7 +249,7 @@ Exports are operational summaries, not a general ledger or tax return. Refund ta
 
 Open **Notifications** to review available low-stock reminders, supplier follow-ups, invoice reminders and daily sales summaries for your role and assigned stores. Select **Open** to visit the relevant page or **Mark as read** to clear the unread indicator.
 
-An administrator must configure the external daily scheduler for notifications to be generated, and SMTP for email delivery. In-app notifications and email availability depend on that setup; the app does not send SMS or WhatsApp messages.
+Daily sales summaries for owners and assigned managers cover midnight to 9 pm in the business timezone. An administrator must enable the frequent notification scheduler and configure SMTP for email delivery. Outages and delivery backlogs can delay messages; confirm delivery in the recipient's inbox. The app does not send SMS or WhatsApp messages.
 
 ### Audit history
 
@@ -257,6 +268,7 @@ The owner can open **Audit history** to search and filter recorded actions, insp
 1. Save each cart, review the total and complete the sale before issuing a receipt.
 2. Receive goods against the correct purchase order; record authorized adjustments, refunds and returns with reasons.
 3. Keep gift-card codes and customer information private.
+4. Record eligible business expenses at the correct location and avoid duplicating supplier invoices.
 
 **At closing**
 
@@ -277,6 +289,9 @@ The owner can open **Audit history** to search and filter recorded actions, insp
 | Sale cannot be completed | Check your selected register, open shift, network connection, stock, cart synchronization, discounts, gift-card balance and the displayed error. |
 | Stock is unavailable even though units are on hand | Some stock may be reserved by held carts. Ask an owner or manager to review and, if appropriate, void the held sale. |
 | Notifications are missing | Check your role and store access; ask the administrator whether the daily scheduler is running and SMTP is configured for email. |
+| Expenses or warehouse controls are missing | Check your role, active location and assignments. Warehouse staff must be assigned to an active warehouse; expense access is limited to owners, managers and accountants. |
+| A stock count request is stale | Ask an authorized reviewer to reject the request, then refresh, recount and submit a new request. |
+| A page says the location changed | Select the intended location, refresh the page, review the form and submit again. |
 | Page fails or database is unavailable | Contact the person managing the application. They should check the app, database, network and health endpoint. Do not repeatedly submit payments while the outcome is uncertain; check transaction history first. |
 
 ## 14. Current limitations and safety
@@ -289,3 +304,89 @@ The owner can open **Audit history** to search and filter recorded actions, insp
 - Avoid shared accounts, protect passwords and gift-card codes, restrict access to exported files, and arrange regular protected backups with tested restores.
 
 For administrator setup, deployment and backup instructions, see [README.md](README.md). For the implementation roadmap and status, see [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+
+## 15. Expenses
+
+Owners, managers and accountants can record expenses for their active location. Expenses are separate from sales reports and supplier invoices; do not enter the same cost twice.
+
+First open **Settings → Expense categories** to add the categories your business uses. Owners, managers and accountants can also rename categories; the new name updates existing expense records.
+
+### Record an expense
+
+1. Select the correct business and location, then open **Expenses**.
+2. Under **Record an expense**, enter the date and description, choose a configured category from the dropdown, and enter a positive GHS amount. Add an optional note.
+3. Optionally attach a PNG, JPEG or PDF receipt no larger than 4 MB.
+4. Select **Record expense** and wait for confirmation. If the result is uncertain, check the expense report before submitting again.
+
+### Review, edit and void
+
+- The **Expense report** displays the selected location's expenses and total. Enter **From** and/or **To** dates and select **Apply**; dates are inclusive. **Clear** removes the filter.
+- Category totals and the main total exclude voided expenses. Voided entries remain visible in the list.
+- Open **Edit expense** on an active entry to change its details or replace/remove its receipt, then select **Save changes**. Use **Download receipt** to retrieve an attached receipt.
+- Open **Void expense**, enter a reason and select **Void expense**. Voiding preserves the entry and audit history rather than deleting it. A voided entry cannot be edited or reactivated.
+- If an entry changed while you were editing it, refresh and review it before retrying. Changes and voids are recorded in **Audit history**.
+
+Receipts are stored in the database, so backups must include them. Protect receipt downloads and database backups as sensitive business information.
+
+## 16. Warehouses and stock transfers
+
+### Create a warehouse and assign staff
+
+1. As owner, open **Stores → Add a location**, select **Warehouse**, enter its name and unique code, and select **Create location**. Tracked products start with zero on-hand stock there.
+2. Open **Team** and assign warehouse staff to active warehouses. Warehouse staff cannot have POS register assignments. To change an existing employee to this role, first remove register assignments and ensure their assigned locations are warehouses.
+3. The employee selects the assigned warehouse in the sidebar. Their workspace provides **Inventory** and **Supplier receiving**.
+
+### Dispatch and receive stock
+
+1. At the source location, open **Inventory → Transfers between locations**. Select the destination, product variant and quantity; use **Add product** for additional lines. Variants come from the current stock-table page, so search or change pages if needed.
+2. Enter a reason or reference and select **Dispatch stock**. Available stock leaves the source and is in transit; it is not yet available at the destination.
+3. At the destination, select that location and find the shipment under **In-transit transfers**. Enter the quantity received and select **Receive**. Partial receipts are supported.
+4. If stock is missing, an authorized owner, manager or inventory manager can record the loss with a reason. Review remaining in-transit quantities and transfer history before closing the shipment.
+
+### Supplier deliveries and stock requests
+
+- Warehouse staff use **Supplier receiving** to record quantities received against open purchase orders for their selected warehouse.
+- On **Inventory**, warehouse staff can use **Request adjustment**, **Request count** or **Request damage write-off**, enter the quantity and reason, and submit. The stock does not change until approved.
+- Inventory managers may request damage write-offs at assigned shops or warehouses. Only an owner or manager can approve or reject damage requests. For warehouse adjustments and counts, an owner, manager or inventory manager with access reviews **Pending stock requests**. A requester cannot decide their own request.
+- If stock changed after a count was opened, reject the stale request, refresh, physically recount and submit a new one. Available stock and reservations are checked again at approval.
+
+## 17. Business administration
+
+### Company and receipt details
+
+An owner can open **Settings → Company information** to update the company name, address, phone, email, tax ID and receipt logo. The optional logo must be PNG or JPEG and at most 256 KB. These are current company details: changes also appear on existing and shared receipts. Use **Settings → Item categories** to add or rename categories.
+
+### Team, subscription and audit
+
+- Give each person an individual account and only the locations and registers needed for their work. Review access and invitations regularly under **Team**.
+- Review recorded changes under **Audit history**, including expense and inventory actions.
+- Open **Subscription** to review access. A trial lasts 30 days; paid plans may limit features, active shops, active warehouses and staff. Staff limits count all memberships, including owners; pending invitations do not reserve a place. A business without an assigned subscription retains legacy access. Expired subscriptions are read-only until renewed.
+- Subscription payments are recorded manually by a platform administrator; OmniPOS does not collect or verify the payment.
+
+## 18. Technical operations
+
+### Production overview
+
+The current hosted app uses HTTPS at `https://apps.omniposafrica.com`. The VPS deployment uses Docker Compose with an app container, PostgreSQL and Caddy; the app port is bound locally and PostgreSQL is not publicly published. The VPS deployment directory is `/opt/omnipos`, with `compose.yaml` and the VPS-specific `compose.vps.yaml` override. The override and deployment secrets are managed on the server, not in this repository.
+
+On the VPS, a technical administrator can inspect service status and the local health endpoint:
+
+```sh
+cd /opt/omnipos
+docker compose -f compose.yaml -f compose.vps.yaml ps
+curl -fsS http://127.0.0.1:3000/api/health
+```
+
+The health endpoint checks database connectivity, not sign-in, receipts, expense entry, email or other business workflows. Do not print or share environment files, credentials, signing secrets, customer data or backup contents.
+
+### Backups and deployment
+
+1. Identify the **live VPS database** before backing up. The old Windows database is separate and may be stale; backing it up does not protect current VPS sales.
+2. Before an upgrade or migration, take a fresh, protected PostgreSQL backup and verify that the complete archive can be read. Copy it to encrypted off-host storage and periodically test a restore into an isolated database. A Docker volume or an archive on the same VPS alone is not disaster recovery.
+3. Build and test the intended release separately. Confirm its migrations, required configuration, available disk space and a compatible rollback plan before touching production. Coordinate any necessary maintenance or sales pause.
+4. Apply the intended migrations, deploy the app, and verify container health, public HTTPS, sign-in and representative workflows. Do not create test transactions in a live business without authorization.
+5. If a deployment fails, preserve logs and database state. Do not blindly rerun a failed migration or restore over live data. Restoring an older backup can discard newer transactions; plan recovery and reconciliation first.
+
+On 21 November 2026, a verified VPS database backup was made before the expense deployment. Automated and off-host VPS backups had not been confirmed at that time; a technical administrator should establish and verify both. SMTP delivery and an end-to-end live expense transaction also require separate verification.
+
+For generic Docker, local PostgreSQL, monitoring, notification scheduling, restore cautions, and developer commands, see the [README](README.md). Its Windows backup scripts target the local Compose or pinned host database described there; do not assume they back up the VPS.

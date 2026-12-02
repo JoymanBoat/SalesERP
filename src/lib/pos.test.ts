@@ -81,6 +81,22 @@ describe("POS sale totals", () => {
     expect(totals.total).toBe("108.00");
   });
 
+  it("calculates additional taxes on discounted standard items and includes them in line and order totals", () => {
+    const totals = calculateSaleTotals([
+      { variantId: "a", quantity: 1, unitPrice: "100.00", taxTreatment: "STANDARD" },
+      { variantId: "b", quantity: 1, unitPrice: "100.00", taxTreatment: "EXEMPT" },
+    ], "20.00", {
+      vat: "10.00", nhil: "0", getfund: "0",
+      custom: [{ id: "one", name: "Levy", rate: "2.50" }, { id: "two", name: "Local", rate: "1.00" }],
+    });
+    expect(totals.customTaxes).toEqual([{ name: "Levy", rate: "2.50", amount: "2.25" }, { name: "Local", rate: "1.00", amount: "0.90" }]);
+    expect(totals).toMatchObject({ taxRate: "13.50", taxTotal: "12.15", total: "192.15" });
+    expect(totals.lines.map((line) => line.taxAmount)).toEqual(["12.15", "0.00"]);
+    expect(() => calculateSaleTotals([{ variantId: "a", quantity: 1, unitPrice: "1" }], "0", {
+      vat: "99", nhil: "0", getfund: "0", custom: [{ id: "one", name: "Levy", rate: "2" }],
+    })).toThrow("Combined tax rates");
+  });
+
   it("yields zero tax for non-standard treatments and keeps the treatment on each line", () => {
     const rates = { vat: "15.00", nhil: "2.50", getfund: "2.50" };
     const totals = calculateSaleTotals([

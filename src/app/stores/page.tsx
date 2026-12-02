@@ -11,7 +11,7 @@ export default async function StoresPage() {
   const stores = await prisma.store.findMany({
     where: { organizationId: organization.id },
     orderBy: [{ active: "desc" }, { name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, code: true, address: true, active: true, createdAt: true },
+    select: { id: true, name: true, code: true, address: true, active: true, createdAt: true, type: true },
   });
   const dateFormatter = new Intl.DateTimeFormat("en-GH", {
     dateStyle: "medium",
@@ -33,7 +33,7 @@ export default async function StoresPage() {
       <header className="workspace-header">
         <div>
           <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Stores</p>
-          <h1>Store setup</h1>
+          <h1>Location setup</h1>
           <p className="header-note">Configure active locations for {organization.name}.</p>
         </div>
         <div className="header-store">{stores.filter((item) => item.active).length} active<span>Organization locations</span></div>

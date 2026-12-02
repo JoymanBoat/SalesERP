@@ -15,8 +15,8 @@ export default async function RegisterPage() {
     <main className="auth-layout">
       <section className="auth-story">
         <Link className="brand-lockup" href="/">
-          <span className="brand-symbol">K</span>
-          <span>Keta<span className="brand-light">Retail</span></span>
+          <span className="brand-symbol">O</span>
+          <span>Omni<span className="brand-light">POS</span></span>
         </Link>
         <div className="auth-message">
           <p className="eyebrow">Your business, in sync</p>
