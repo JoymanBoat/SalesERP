@@ -5,6 +5,7 @@ export type SaleLineInput = {
   variantId: string;
   quantity: number;
   unitPrice: string;
+  lineSubtotal?: string;
   taxTreatment?: TaxTreatmentValue;
 };
 
@@ -78,7 +79,7 @@ export function promotionMeetsMinimumSubtotal(subtotal: string, minimumSubtotal:
 }
 
 export function eligiblePromotionSubtotal(
-  lines: Array<{ variantId: string; quantity: number; unitPrice: string }>,
+  lines: Array<{ variantId: string; quantity: number; unitPrice: string; lineSubtotal?: string }>,
   eligibleVariantIds: string[] | null,
 ) {
   const eligible = eligibleVariantIds === null
@@ -88,7 +89,9 @@ export function eligiblePromotionSubtotal(
     if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) {
       throw new RangeError("Sale quantities must be positive bounded integers.");
     }
-    return total + amountToCents(line.unitPrice) * BigInt(line.quantity);
+    return total + (line.lineSubtotal === undefined
+      ? amountToCents(line.unitPrice) * BigInt(line.quantity)
+      : amountToCents(line.lineSubtotal));
   }, 0n);
   return centsToAmount(cents);
 }
@@ -166,7 +169,11 @@ export function calculateSaleTotals(
     }
     const unitPriceCents = amountToCents(line.unitPrice);
     if (unitPriceCents < 1n) throw new RangeError("Sale prices must be greater than zero.");
-    return { ...line, grossCents: unitPriceCents * BigInt(line.quantity) };
+    const grossCents = line.lineSubtotal === undefined
+      ? unitPriceCents * BigInt(line.quantity)
+      : amountToCents(line.lineSubtotal);
+    if (grossCents < 1n) throw new RangeError("Sale line totals must be greater than zero.");
+    return { ...line, grossCents };
   });
   const subtotalCents = grossLines.reduce((sum, line) => sum + line.grossCents, 0n);
   const discountCents = amountToCents(discountInput);
@@ -270,4 +277,145 @@ export function decimalToCents(value: string) {
 
 export function centsToDecimal(value: bigint) {
   return centsToAmount(value);
+}
+
+/**
+ * Find the applicable pricing tier for a given package quantity
+ * Used to implement volume-based tiered pricing for packaged products
+ * @param tiers Array of pricing tiers, must be sorted by minPackages ascending
+ * @param packageQuantity The number of packages being purchased
+ * @returns The applicable tier or null if no tier matches
+ */
+export interface PricingTierInfo {
+  minPackages: number;
+  pricePerPackage: string;
+  maxPackages?: number | null;
+}
+
+export function findApplicablePricingTier(
+  tiers: PricingTierInfo[],
+  packageQuantity: number
+): PricingTierInfo | null {
+  if (!tiers || tiers.length === 0 || packageQuantity < 1) {
+    return null;
+  }
+
+  // Find the highest tier where minPackages <= packageQuantity
+  let applicableTier: PricingTierInfo | null = null;
+  for (const tier of tiers) {
+    if (
+      tier.minPackages <= packageQuantity &&
+      (tier.maxPackages == null || tier.maxPackages >= packageQuantity)
+    ) {
+      applicableTier = tier;
+    }
+  }
+
+  return applicableTier;
+}
+
+/**
+ * Calculate pricing for a packaged product with quantity and tiers
+ * Handles both tiered prices (per package) and single unit prices
+ * @param packages Number of packages ordered
+ * @param looseUnits Number of loose units ordered (must be less than unitsPerPackage)
+ * @param singleUnitPrice Price per individual unit (for loose units or non-tiered products)
+ * @param tiers Pricing tiers sorted by minPackages ascending
+ * @param unitsPerPackage How many units are in one package
+ * @returns { packageSubtotal, unitSubtotal, grandTotal, appliedTier, pricePerPackage, pricePerUnit }
+ */
+export interface PackagingPricingResult {
+  packageSubtotal: string;
+  unitSubtotal: string;
+  grandTotal: string;
+  appliedTier: PricingTierInfo | null;
+  pricePerPackage: string;
+  pricePerUnit: string;
+}
+
+export function calculatePackagingPrice(
+  packages: number,
+  looseUnits: number,
+  singleUnitPrice: string,
+  tiers: PricingTierInfo[],
+  unitsPerPackage: number
+): PackagingPricingResult {
+  if (!Number.isSafeInteger(packages) || packages < 0) {
+    throw new RangeError("Packages must be a non-negative integer");
+  }
+  if (!Number.isSafeInteger(looseUnits) || looseUnits < 0) {
+    throw new RangeError("Loose units must be a non-negative integer");
+  }
+  if (!Number.isSafeInteger(unitsPerPackage) || unitsPerPackage < 1) {
+    throw new RangeError("Units per package must be a positive integer.");
+  }
+  if (looseUnits >= unitsPerPackage) {
+    throw new RangeError(
+      `Loose units (${looseUnits}) cannot exceed unitsPerPackage (${unitsPerPackage})`
+    );
+  }
+
+  const singleUnitCents = amountToCents(singleUnitPrice);
+  const applicableTier = findApplicablePricingTier(tiers, packages);
+
+  let packageSubtotalCents = 0n;
+  let pricePerPackageCents = singleUnitCents * BigInt(unitsPerPackage);
+
+  if (applicableTier) {
+    pricePerPackageCents = amountToCents(applicableTier.pricePerPackage);
+    packageSubtotalCents = pricePerPackageCents * BigInt(packages);
+  } else if (packages > 0) {
+    // No applicable tier, use single unit price for all units
+    packageSubtotalCents = singleUnitCents * BigInt(packages * unitsPerPackage);
+  }
+
+  const unitSubtotalCents = singleUnitCents * BigInt(looseUnits);
+  const grandTotalCents = packageSubtotalCents + unitSubtotalCents;
+
+  return {
+    packageSubtotal: centsToAmount(packageSubtotalCents),
+    unitSubtotal: centsToAmount(unitSubtotalCents),
+    grandTotal: centsToAmount(grandTotalCents),
+    appliedTier: applicableTier,
+    pricePerPackage: centsToAmount(pricePerPackageCents),
+    pricePerUnit: singleUnitPrice,
+  };
+}
+
+export function calculateUnitOnlyPrice(quantity: number, singleUnitPrice: string) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
+    throw new RangeError("Sale quantities must be positive bounded integers.");
+  }
+  return centsToAmount(amountToCents(singleUnitPrice) * BigInt(quantity));
+}
+
+export function calculateOrderItemSubtotal(input: {
+  quantity: number;
+  unitPrice: string;
+  packages: number | null;
+  looseUnits: number | null;
+  appliedTierPrice: string | null;
+}) {
+  if (
+    input.packages === null ||
+    input.packages === undefined ||
+    input.looseUnits === null ||
+    input.looseUnits === undefined ||
+    input.appliedTierPrice === null ||
+    input.appliedTierPrice === undefined
+  ) {
+    return calculateUnitOnlyPrice(input.quantity, input.unitPrice);
+  }
+  if (
+    !Number.isSafeInteger(input.packages) ||
+    input.packages < 1 ||
+    !Number.isSafeInteger(input.looseUnits) ||
+    input.looseUnits < 0
+  ) {
+    throw new RangeError("Stored packaging breakdown is invalid.");
+  }
+  return centsToAmount(
+    amountToCents(input.appliedTierPrice) * BigInt(input.packages) +
+    amountToCents(input.unitPrice) * BigInt(input.looseUnits),
+  );
 }

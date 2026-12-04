@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { createProductVariant, createProductVariantBatch, deleteProductVariant, updateProductVariant } from "@/app/products/actions";
+import { ProductPackagingFields } from "@/components/product-packaging-fields";
+import { formatPackageDisplay } from "@/lib/packaging";
 import { buildVariantCombinations, variantBatchOptionsSchema } from "@/lib/variant-batch";
 
 const initialState = { status: "idle" as const, message: "" };
@@ -14,6 +16,11 @@ type Variant = {
   barcode: string | null;
   unitPrice: string;
   costPrice: string | null;
+  baseUnitName: string;
+  packageUnitName: string | null;
+  unitsPerPackage: number;
+  sellMode: "UNIT_ONLY" | "PACKAGE_ONLY" | "BOTH";
+  pricingTiers: Array<{ minPackages: number; pricePerPackage: string }>;
   inventoryLevels: { quantity: number; reorderPoint: number }[];
   optionValues: { optionId: string; value: string; option: { name: string } }[];
 };
@@ -49,6 +56,7 @@ function ProductVariantBatch({ productId, options }: { productId: string; option
           </label>
         ))}
         <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required /></label>
+        <ProductPackagingFields />
         <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" /></label>
         <label>Reorder point<input name="reorderPoint" type="number" min="0" max="1000000" step="1" defaultValue="5" required /></label>
       </div>
@@ -95,6 +103,7 @@ function ProductVariantEditor({
           <label>SKU<input name="sku" required minLength={2} maxLength={64} defaultValue={variant.sku} /></label>
           <label>Barcode<input name="barcode" maxLength={64} defaultValue={variant.barcode ?? ""} /></label>
           <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required defaultValue={variant.unitPrice} /></label>
+          <ProductPackagingFields initial={variant} />
           <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={variant.costPrice ?? ""} /></label>
           {options.map((option) => (
             <label key={option.id}>{option.name.replace(/^./, (letter) => letter.toLocaleUpperCase())}
@@ -107,7 +116,7 @@ function ProductVariantEditor({
             </label>
           ))}
         </div>
-        <p className="product-variant-stock">Current stock: {variant.inventoryLevels[0]?.quantity ?? 0}</p>
+        <p className="product-variant-stock">Current stock: {formatPackageDisplay(variant, variant.inventoryLevels[0]?.quantity ?? 0)}</p>
         {state.message && <p className={state.status === "error" ? "inline-error" : "inline-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
         <button className="button-quiet" type="submit" disabled={pending}>{pending ? "Saving..." : "Save variant"}</button>
       </form>
@@ -162,6 +171,7 @@ export function ProductVariantsManager({
             <label>SKU<input name="sku" minLength={2} maxLength={64} placeholder="Leave blank to generate" /></label>
             <label>Barcode<input name="barcode" maxLength={64} /></label>
             <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required /></label>
+            <ProductPackagingFields />
             <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" /></label>
             <label>Opening stock<input name="initialStock" type="number" min="0" max="1000000" step="1" defaultValue="0" required /></label>
             <label>Reorder point<input name="reorderPoint" type="number" min="0" max="1000000" step="1" defaultValue="5" required /></label>

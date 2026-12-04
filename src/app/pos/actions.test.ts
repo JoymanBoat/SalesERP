@@ -176,6 +176,12 @@ function setupCheckout() {
     name: "Standard",
     sku: "TEA-001",
     unitPrice: new Prisma.Decimal("12.50"),
+    singleUnitPrice: new Prisma.Decimal("12.50"),
+    baseUnitName: "unit",
+    packageUnitName: null,
+    unitsPerPackage: 1,
+    sellMode: "UNIT_ONLY",
+    pricingTiers: [],
     trackInventory: true,
     productId: "product-1",
     product: { name: "Tea", taxTreatment: "STANDARD" },
@@ -456,8 +462,8 @@ describe("saveSaleDraft tax snapshots", () => {
     queryRaw.mockResolvedValue([{ id: "shift-1" }]);
     findReservations.mockResolvedValue([]);
     findVariants.mockResolvedValue([
-      { id: variantId, name: "Standard", sku: "TEA-001", unitPrice: new Prisma.Decimal("100.00"), trackInventory: false, productId: "product-1", product: { name: "Tea", taxTreatment: "STANDARD" } },
-      { id: "clh1p2s3t0002qwertyuiopas", name: "Default", sku: "BK-001", unitPrice: new Prisma.Decimal("50.00"), trackInventory: false, productId: "product-2", product: { name: "Book", taxTreatment: "EXEMPT" } },
+      { id: variantId, name: "Standard", sku: "TEA-001", unitPrice: new Prisma.Decimal("100.00"), singleUnitPrice: new Prisma.Decimal("100.00"), baseUnitName: "unit", packageUnitName: null, unitsPerPackage: 1, sellMode: "UNIT_ONLY", pricingTiers: [], trackInventory: false, productId: "product-1", product: { name: "Tea", taxTreatment: "STANDARD" } },
+      { id: "clh1p2s3t0002qwertyuiopas", name: "Default", sku: "BK-001", unitPrice: new Prisma.Decimal("50.00"), singleUnitPrice: new Prisma.Decimal("50.00"), baseUnitName: "unit", packageUnitName: null, unitsPerPackage: 1, sellMode: "UNIT_ONLY", pricingTiers: [], trackInventory: false, productId: "product-2", product: { name: "Book", taxTreatment: "EXEMPT" } },
     ]);
   });
 
@@ -473,6 +479,45 @@ describe("saveSaleDraft tax snapshots", () => {
     expect(result.status).toBe("success");
     const data = orderCreate.mock.calls[0][0].data;
     expect(data).toMatchObject({ taxTotal: "0.00", taxRate: "0.00", vatTotal: "0.00", nhilTotal: "0.00", getfundTotal: "0.00", taxComponentsRecorded: true });
+  });
+
+  it("prices packages from the variant tiers and snapshots the sold base-unit breakdown", async () => {
+    findVariants.mockResolvedValue([{
+      id: variantId,
+      name: "Standard",
+      sku: "WATER-001",
+      unitPrice: new Prisma.Decimal("45.00"),
+      singleUnitPrice: new Prisma.Decimal("45.00"),
+      baseUnitName: "bottle",
+      packageUnitName: "crate",
+      unitsPerPackage: 24,
+      sellMode: "BOTH",
+      pricingTiers: [
+        { minPackages: 1, maxPackages: 3, pricePerPackage: new Prisma.Decimal("960.00") },
+        { minPackages: 4, maxPackages: null, pricePerPackage: new Prisma.Decimal("840.00") },
+      ],
+      trackInventory: false,
+      productId: "product-1",
+      product: { name: "Water", taxTreatment: "STANDARD" },
+    }]);
+    const formData = new FormData();
+    formData.set("lines", JSON.stringify([{ variantId, quantity: 98 }]));
+
+    const result = await saveSaleDraft(previousState, formData);
+
+    expect(result.status).toBe("success");
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data).toMatchObject({ subtotal: "3450.00", total: "3450.00" });
+    expect(data.items.create[0]).toMatchObject({
+      quantity: 98,
+      unitPrice: "45",
+      packages: 4,
+      looseUnits: 2,
+      packageUnitName: "crate",
+      baseUnitName: "bottle",
+      appliedTierMin: 4,
+      appliedTierPrice: new Prisma.Decimal("840.00"),
+    });
   });
 
   it("snapshots component rates, totals, and item treatments from the rates effective today", async () => {

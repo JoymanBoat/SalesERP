@@ -2,6 +2,7 @@ import { OrderStatus } from "@prisma/client";
 import { notFound } from "next/navigation";
 
 import { formatGhanaCedis } from "@/lib/currency";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { ReceiptCompanyInfo } from "@/components/receipt-company-info";
 import { prisma } from "@/lib/prisma";
 import { readReceiptToken } from "@/lib/receipt-link";
@@ -25,7 +26,7 @@ export default async function SharedReceipt({ params }: { params: Promise<{ toke
       customTaxes: { orderBy: { id: "asc" }, select: { id: true, name: true, rate: true, amount: true } },
       organization: { select: { name: true, timezone: true } },
       store: { select: { name: true } },
-      items: { orderBy: { id: "asc" }, select: { id: true, productName: true, quantity: true, unitPrice: true, lineTotal: true } },
+      items: { orderBy: { id: "asc" }, select: { id: true, productName: true, quantity: true, unitPrice: true, lineTotal: true, packages: true, looseUnits: true, packageUnitName: true, baseUnitName: true, appliedTierMin: true, appliedTierPrice: true } },
       refunds: { select: { amount: true } },
     },
   });
@@ -40,7 +41,7 @@ export default async function SharedReceipt({ params }: { params: Promise<{ toke
       <article className="data-panel pos-receipt shared-receipt">
         <div className="receipt-business"><ReceiptCompanyInfo name={order.organization.name} profile={profile} /><p>{order.store.name} · {date}</p><strong>Receipt · Sale #{order.number}</strong><span>{order.status.replaceAll("_", " ")}</span></div>
         <div className="shared-receipt-items">
-          {order.items.map((item) => <div key={item.id}><span>{item.productName}<small>{item.quantity} × {money(item.unitPrice)}</small></span><strong>{money(item.lineTotal)}</strong></div>)}
+          {order.items.map((item) => <div key={item.id}><span>{item.productName}<small>{item.packages === null || item.looseUnits === null ? item.quantity : formatQuantityBreakdown(item.packages, item.looseUnits, item.packageUnitName, item.baseUnitName ?? "unit")}{item.appliedTierMin !== null && item.appliedTierPrice ? ` · ${item.appliedTierMin}+ ${item.packageUnitName ?? "packages"} at ${money(item.appliedTierPrice)} each` : ""}</small></span><strong>{money(item.lineTotal)}</strong></div>)}
         </div>
         <dl className="receipt-totals">
           <div><dt>Subtotal</dt><dd>{money(order.subtotal)}</dd></div>

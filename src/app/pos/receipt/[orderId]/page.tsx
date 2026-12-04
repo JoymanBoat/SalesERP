@@ -6,6 +6,7 @@ import { ReceiptShare } from "@/components/receipt-share";
 import { ReceiptCompanyInfo } from "@/components/receipt-company-info";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { formatGhanaCedis } from "@/lib/currency";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { prisma } from "@/lib/prisma";
 import { TAX_TREATMENT_LABELS } from "@/lib/tax";
 import { getWorkspace } from "@/lib/workspace";
@@ -92,8 +93,27 @@ export default async function PosReceiptPage({
               {order.items.map((item) => (
                 <tr key={item.id}>
                   <td>{item.productName}<small>{item.sku}</small>{item.taxTreatment !== "STANDARD" && <small>Tax treatment: {TAX_TREATMENT_LABELS[item.taxTreatment]}</small>}</td>
-                  <td>{item.quantity}</td>
-                  <td>{money(item.unitPrice.toString())}</td>
+                  <td>
+                    {item.packages === null || item.looseUnits === null
+                      ? item.quantity
+                      : formatQuantityBreakdown(item.packages, item.looseUnits, item.packageUnitName, item.baseUnitName ?? "unit")}
+                    {item.appliedTierMin !== null && item.appliedTierPrice && (
+                      <small>{item.appliedTierMin}+ {item.packageUnitName ?? "packages"} · {money(item.appliedTierPrice.toString())} each</small>
+                    )}
+                  </td>
+                  <td>
+                    {item.appliedTierMin !== null && item.appliedTierPrice ? (
+                      <>
+                        {money(item.appliedTierPrice.toString())}
+                        <small>/ {item.packageUnitName ?? "package"}</small>
+                        {item.looseUnits !== null && item.looseUnits > 0 && (
+                          <small>{money(item.unitPrice.toString())} / {item.baseUnitName ?? "unit"} for loose units</small>
+                        )}
+                      </>
+                    ) : (
+                      <>{money(item.unitPrice.toString())}<small>/ {item.baseUnitName ?? "unit"}</small></>
+                    )}
+                  </td>
                   <td>−{money(item.discountAmount.toString())}</td>
                   <td>{money(item.taxAmount.toString())}</td>
                   <td>{money(item.lineTotal.toString())}</td>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CustomerForm } from "@/components/customer-form";
 import { CustomerRow } from "@/components/customer-row";
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { canManageCustomers } from "@/lib/permissions";
 import { getPageCount, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -53,8 +54,13 @@ export default async function CustomersPage({
               productName: true,
               sku: true,
               quantity: true,
-              unitPrice: true,
               lineTotal: true,
+              packages: true,
+              looseUnits: true,
+              packageUnitName: true,
+              baseUnitName: true,
+              appliedTierMin: true,
+              appliedTierPrice: true,
             },
           },
           payments: {
@@ -185,8 +191,13 @@ export default async function CustomersPage({
                           productName: item.productName,
                           sku: item.sku,
                           quantity: item.quantity,
-                          unitPrice: item.unitPrice.toString(),
                           lineTotal: item.lineTotal.toString(),
+                          quantityDisplay: item.packages === null || item.looseUnits === null
+                            ? `${item.quantity} units`
+                            : formatQuantityBreakdown(item.packages, item.looseUnits, item.packageUnitName, item.baseUnitName ?? "unit"),
+                          tierDisplay: item.appliedTierMin !== null && item.appliedTierPrice
+                            ? `${item.appliedTierMin}+ ${item.packageUnitName ?? "packages"} · ${organization.currency} ${item.appliedTierPrice.toFixed(2)} each`
+                            : null,
                         })),
                         payments: order.payments.map((payment) => ({
                           id: payment.id,

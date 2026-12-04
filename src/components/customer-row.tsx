@@ -43,8 +43,9 @@ export function CustomerRow({
       productName: string;
       sku: string;
       quantity: number;
-      unitPrice: string;
       lineTotal: string;
+      quantityDisplay: string;
+      tierDisplay: string | null;
     }[];
     payments: {
       id: string;
@@ -102,7 +103,7 @@ export function CustomerRow({
                     <ul className="customer-order-items">
                       {order.items.map((item) => (
                         <li key={item.id}>
-                          <span>{item.productName}<small>{item.sku} · {item.quantity} × {order.currency} {Number(item.unitPrice).toFixed(2)}</small></span>
+                          <span>{item.productName}<small>{item.sku} · {item.quantityDisplay}{item.tierDisplay ? ` · ${item.tierDisplay}` : ""}</small></span>
                           <strong>{order.currency} {Number(item.lineTotal).toFixed(2)}</strong>
                         </li>
                       ))}

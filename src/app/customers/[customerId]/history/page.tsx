@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { OrderStatus, Prisma } from "@prisma/client";
 
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { getPageCount, parsePage } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { getWorkspace } from "@/lib/workspace";
@@ -69,8 +70,13 @@ export default async function CustomerHistoryPage({
           productName: true,
           sku: true,
           quantity: true,
-          unitPrice: true,
           lineTotal: true,
+          packages: true,
+          looseUnits: true,
+          packageUnitName: true,
+          baseUnitName: true,
+          appliedTierMin: true,
+          appliedTierPrice: true,
         },
       },
       payments: {
@@ -161,7 +167,13 @@ export default async function CustomerHistoryPage({
                 <ul className="customer-order-items">
                   {order.items.map((item) => (
                     <li key={item.id}>
-                      <span>{item.productName}<small>{item.sku} · {item.quantity} × {order.currency} {Number(item.unitPrice).toFixed(2)}</small></span>
+                      <span>{item.productName}<small>{item.sku} · {item.packages === null || item.looseUnits === null
+                        ? `${item.quantity} units`
+                        : formatQuantityBreakdown(item.packages, item.looseUnits, item.packageUnitName, item.baseUnitName ?? "unit")}
+                        {item.appliedTierMin !== null && item.appliedTierPrice
+                          ? ` · ${item.appliedTierMin}+ ${item.packageUnitName ?? "packages"} · ${order.currency} ${item.appliedTierPrice.toFixed(2)} each`
+                          : ""}
+                      </small></span>
                       <strong>{order.currency} {Number(item.lineTotal).toFixed(2)}</strong>
                     </li>
                   ))}

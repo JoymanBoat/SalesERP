@@ -52,6 +52,7 @@ export default async function ProductsPage({
         orderBy: { createdAt: "asc" },
         include: {
           optionValues: { include: { option: { select: { name: true } } } },
+          pricingTiers: { orderBy: { minPackages: "asc" } },
           inventoryLevels: {
             where: { organizationId: organization.id, storeId: store.id },
             take: 1,
@@ -134,6 +135,10 @@ export default async function ProductsPage({
                           ...variant,
                           unitPrice: variant.unitPrice.toString(),
                           costPrice: variant.costPrice?.toString() ?? null,
+                          pricingTiers: variant.pricingTiers.map((tier) => ({
+                            minPackages: tier.minPackages,
+                            pricePerPackage: tier.pricePerPackage.toString(),
+                          })),
                         })),
                       }}
                       canManage={canManage}
@@ -147,6 +152,10 @@ export default async function ProductsPage({
                                 ...variant,
                                 unitPrice: variant.unitPrice.toString(),
                                 costPrice: variant.costPrice?.toString() ?? null,
+                                pricingTiers: variant.pricingTiers.map((tier) => ({
+                                  minPackages: tier.minPackages,
+                                  pricePerPackage: tier.pricePerPackage.toString(),
+                                })),
                                 optionValues: variant.optionValues.map(({ optionId, value, option }) => ({
                                   optionId,
                                   value,

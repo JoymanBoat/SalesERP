@@ -38,6 +38,39 @@ function parseOptionValues(value: FormDataEntryValue | null): unknown {
   }
 }
 
+function readPackagingFields(formData: FormData) {
+  const tierValue = formData.get("pricingTiers");
+  return {
+    baseUnitName: formData.get("baseUnitName") ?? undefined,
+    packageUnitName: formData.get("packageUnitName") ?? undefined,
+    unitsPerPackage: formData.get("unitsPerPackage") ?? undefined,
+    sellMode: formData.get("sellMode") ?? undefined,
+    pricingTiers: tierValue === null ? undefined : parseOptionValues(tierValue),
+  };
+}
+
+async function savePricingTiers(
+  transaction: Prisma.TransactionClient,
+  organizationId: string,
+  variantId: string,
+  tiers: Array<{ minPackages: number; pricePerPackage: string }>,
+  replaceExisting = false,
+) {
+  if (replaceExisting) {
+    await transaction.productPricingTier.deleteMany({ where: { organizationId, variantId } });
+  }
+  if (tiers.length) {
+    await transaction.productPricingTier.createMany({
+      data: tiers.map((tier) => ({
+        organizationId,
+        variantId,
+        minPackages: tier.minPackages,
+        pricePerPackage: new Prisma.Decimal(tier.pricePerPackage),
+      })),
+    });
+  }
+}
+
 async function validateProductOptionValues(
   transaction: Prisma.TransactionClient,
   organizationId: string,
@@ -78,6 +111,7 @@ export async function createProduct(
     initialStock: formData.get("initialStock"),
     reorderPoint: formData.get("reorderPoint"),
     taxTreatment: formData.get("taxTreatment") || undefined,
+    ...readPackagingFields(formData),
   });
 
   if (!parsed.success) {
@@ -112,7 +146,12 @@ export async function createProduct(
               sku: input.sku,
               barcode: input.barcode || null,
               unitPrice: new Prisma.Decimal(input.unitPrice),
+              singleUnitPrice: new Prisma.Decimal(input.unitPrice),
               costPrice: input.costPrice ? new Prisma.Decimal(input.costPrice) : null,
+              baseUnitName: input.baseUnitName,
+              packageUnitName: input.packageUnitName || null,
+              unitsPerPackage: input.unitsPerPackage,
+              sellMode: input.sellMode,
             },
           },
         },
@@ -120,6 +159,7 @@ export async function createProduct(
       });
 
       const variant = product.variants[0];
+      await savePricingTiers(transaction, organization.id, variant.id, input.pricingTiers);
       await transaction.inventoryLevel.create({
         data: {
           organizationId: organization.id,
@@ -238,6 +278,7 @@ export async function importProducts(
                 sku: input.sku,
                 barcode: input.barcode || null,
                 unitPrice: new Prisma.Decimal(input.unitPrice),
+                singleUnitPrice: new Prisma.Decimal(input.unitPrice),
                 costPrice: input.costPrice ? new Prisma.Decimal(input.costPrice) : null,
               },
             },
@@ -245,6 +286,7 @@ export async function importProducts(
           include: { variants: true },
         });
         const variant = product.variants[0];
+        await savePricingTiers(transaction, organization.id, variant.id, input.pricingTiers);
         await transaction.inventoryLevel.create({
           data: {
             organizationId: organization.id,
@@ -307,6 +349,7 @@ export async function createProductVariantBatch(
     costPrice: formData.get("costPrice") || "",
     initialStock: "0",
     reorderPoint: formData.get("reorderPoint"),
+    ...readPackagingFields(formData),
   });
   if (!options.success || !input.success) {
     return { status: "error", message: options.error?.issues[0]?.message ?? input.error?.issues[0]?.message ?? "Check the variant details." };
@@ -349,9 +392,15 @@ export async function createProductVariantBatch(
           data: {
             organizationId: organization.id, productId: product.id, name, sku,
             unitPrice: new Prisma.Decimal(input.data.unitPrice),
+            singleUnitPrice: new Prisma.Decimal(input.data.unitPrice),
             costPrice: input.data.costPrice ? new Prisma.Decimal(input.data.costPrice) : null,
+            baseUnitName: input.data.baseUnitName,
+            packageUnitName: input.data.packageUnitName || null,
+            unitsPerPackage: input.data.unitsPerPackage,
+            sellMode: input.data.sellMode,
           },
         });
+        await savePricingTiers(transaction, organization.id, variant.id, input.data.pricingTiers);
         await transaction.productVariantOption.createMany({
           data: optionValues.map(({ optionId, value }) => ({ organizationId: organization.id, variantId: variant.id, optionId, value })),
         });
@@ -398,6 +447,7 @@ export async function createProductVariant(
     initialStock: formData.get("initialStock"),
     reorderPoint: formData.get("reorderPoint"),
     optionValues: parseOptionValues(formData.get("optionValues")),
+    ...readPackagingFields(formData),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the variant details." };
@@ -430,9 +480,15 @@ export async function createProductVariant(
           sku: input.sku,
           barcode: input.barcode || null,
           unitPrice: new Prisma.Decimal(input.unitPrice),
+          singleUnitPrice: new Prisma.Decimal(input.unitPrice),
           costPrice: input.costPrice ? new Prisma.Decimal(input.costPrice) : null,
+          baseUnitName: input.baseUnitName,
+          packageUnitName: input.packageUnitName || null,
+          unitsPerPackage: input.unitsPerPackage,
+          sellMode: input.sellMode,
         },
       });
+      await savePricingTiers(transaction, organization.id, variant.id, input.pricingTiers);
       const optionValues = await validateProductOptionValues(transaction, organization.id, input.optionValues);
       if (optionValues.length) {
         await transaction.productVariantOption.createMany({
@@ -518,6 +574,7 @@ export async function updateProductVariant(
     unitPrice: formData.get("unitPrice"),
     costPrice: formData.get("costPrice") || "",
     optionValues: parseOptionValues(formData.get("optionValues")),
+    ...readPackagingFields(formData),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the variant details." };
@@ -549,10 +606,16 @@ export async function updateProductVariant(
           sku: parsed.data.sku,
           barcode: parsed.data.barcode || null,
           unitPrice: new Prisma.Decimal(parsed.data.unitPrice),
+          singleUnitPrice: new Prisma.Decimal(parsed.data.unitPrice),
           costPrice: parsed.data.costPrice ? new Prisma.Decimal(parsed.data.costPrice) : null,
+          baseUnitName: parsed.data.baseUnitName,
+          packageUnitName: parsed.data.packageUnitName || null,
+          unitsPerPackage: parsed.data.unitsPerPackage,
+          sellMode: parsed.data.sellMode,
         },
       });
       if (result.count !== 1) throw new Error("PRODUCT_VARIANT_NOT_AVAILABLE");
+      await savePricingTiers(transaction, organization.id, parsed.data.variantId, parsed.data.pricingTiers, true);
       await transaction.productVariantOption.deleteMany({
         where: { organizationId: organization.id, variantId: parsed.data.variantId },
       });
@@ -766,6 +829,7 @@ export async function updateProduct(
     unitPrice: formData.get("unitPrice"),
     costPrice: formData.get("costPrice") || "",
     taxTreatment: formData.get("taxTreatment") || undefined,
+    ...readPackagingFields(formData),
   });
 
   if (!parsed.success) {
@@ -808,9 +872,15 @@ export async function updateProduct(
           sku: input.sku,
           barcode: input.barcode || null,
           unitPrice: new Prisma.Decimal(input.unitPrice),
+          singleUnitPrice: new Prisma.Decimal(input.unitPrice),
           costPrice: input.costPrice ? new Prisma.Decimal(input.costPrice) : null,
+          baseUnitName: input.baseUnitName,
+          packageUnitName: input.packageUnitName || null,
+          unitsPerPackage: input.unitsPerPackage,
+          sellMode: input.sellMode,
         },
       });
+      await savePricingTiers(transaction, organization.id, variant.id, input.pricingTiers, true);
 
       await transaction.auditLog.create({
         data: {

@@ -3,7 +3,7 @@ import { MembershipRole } from "@prisma/client";
 
 import { canManagePricing } from "./permissions";
 import { appendGiftCardTransactionCsvRows, buildGiftCardBalanceCsv, buildGiftCardTransactionsCsv, createGiftCardTransactionCsvAccumulator, giftCardTransactionCsvFooter, giftCardTransactionCsvHeader, generateGiftCardCode, giftCardExpiryIsValid, giftCardRefundCents, giftCardTenderCents, hashGiftCardCode, normalizeGiftCardCode } from "./gift-cards";
-import { availableInventoryQuantity, businessDateInTimeZone, calculatePromotionDiscount, calculateSaleTotals, canReserveInventoryQuantity, eligiblePromotionSubtotal, findUniqueBarcodeMatch, loyaltyPointsDiscount, loyaltyPointsEarned, proratedLoyaltyPoints, promotionIsWithinDates, promotionMeetsMinimumSubtotal, returnedLineRefundCents } from "./pos";
+import { availableInventoryQuantity, businessDateInTimeZone, calculateOrderItemSubtotal, calculatePackagingPrice, calculatePromotionDiscount, calculateSaleTotals, canReserveInventoryQuantity, eligiblePromotionSubtotal, findUniqueBarcodeMatch, loyaltyPointsDiscount, loyaltyPointsEarned, proratedLoyaltyPoints, promotionIsWithinDates, promotionMeetsMinimumSubtotal, returnedLineRefundCents } from "./pos";
 import { ZERO_TAX_RATES } from "./tax";
 import { cashCheckoutSchema, giftCardIssueSchema, inventoryReorderPointSchema, offlineCartSnapshotSchema, promotionInputSchema, promotionStatusSchema, refundSchema, saleDraftSchema, saleReturnSchema, taxSettingsSchema } from "./validation";
 
@@ -62,10 +62,59 @@ describe("POS sale totals", () => {
       taxRate: "10.00",
       total: "20.90",
     });
+
     expect(totals.lines.map(({ discountAmount, taxAmount, lineTotal }) => [discountAmount, taxAmount, lineTotal])).toEqual([
       ["0.50", "0.95", "10.45"],
       ["0.50", "0.95", "10.45"],
     ]);
+  });
+
+  it("applies package price tiers and preserves the exact line subtotal through promotions and tax", () => {
+    const tiers = [
+      { minPackages: 1, pricePerPackage: "960.00" },
+      { minPackages: 4, pricePerPackage: "840.00" },
+      { minPackages: 20, pricePerPackage: "720.00" },
+    ];
+    for (const [packages, expectedPrice] of [
+      [1, "960.00"], [3, "960.00"], [4, "840.00"], [19, "840.00"], [20, "720.00"],
+    ] as const) {
+      expect(calculatePackagingPrice(packages, 0, "45.00", tiers, 24).appliedTier?.pricePerPackage)
+        .toBe(expectedPrice);
+    }
+    const price = calculatePackagingPrice(4, 2, "45.00", tiers, 24);
+    expect(price).toMatchObject({
+      packageSubtotal: "3360.00",
+      unitSubtotal: "90.00",
+      grandTotal: "3450.00",
+      appliedTier: { minPackages: 4, pricePerPackage: "840.00" },
+    });
+
+    const lines = [{
+      variantId: "packaged",
+      quantity: 98,
+      unitPrice: "45.00",
+      lineSubtotal: price.grandTotal,
+    }];
+    expect(eligiblePromotionSubtotal(lines, null)).toBe("3450.00");
+    const totals = calculateSaleTotals(lines, "0", { vat: "10.00", nhil: "0", getfund: "0" });
+    expect(totals).toMatchObject({ subtotal: "3450.00", taxTotal: "345.00", total: "3795.00" });
+  });
+
+  it("reconstructs tiered order subtotals for checkout promotion validation", () => {
+    expect(calculateOrderItemSubtotal({
+      quantity: 98,
+      unitPrice: "45.00",
+      packages: 4,
+      looseUnits: 2,
+      appliedTierPrice: "840.00",
+    })).toBe("3450.00");
+    expect(calculateOrderItemSubtotal({
+      quantity: 2,
+      unitPrice: "12.50",
+      packages: null,
+      looseUnits: null,
+      appliedTierPrice: null,
+    })).toBe("25.00");
   });
 
   it("applies each tax component to the same discounted base without cascading", () => {

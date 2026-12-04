@@ -13,6 +13,7 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { canManageCatalog, canManagePricing, canManageSuppliers } from "@/lib/permissions";
 import { getPageCount, parsePage } from "@/lib/pagination";
 import { quantityToReachReorderPoint } from "@/lib/inventory";
+import { formatPackageDisplay } from "@/lib/packaging";
 import { prisma } from "@/lib/prisma";
 import { getWorkspace } from "@/lib/workspace";
 
@@ -345,17 +346,24 @@ export default async function InventoryPage({
             <tbody>
               {levels.map((level) => {
                 const lowStock = level.quantity <= level.reorderPoint;
+                const packaging = {
+                  baseUnitName: level.variant.baseUnitName,
+                  packageUnitName: level.variant.packageUnitName,
+                  unitsPerPackage: level.variant.unitsPerPackage,
+                  sellMode: level.variant.sellMode,
+                };
+                const available = Math.max(0, level.quantity - level.reserved);
                 return (
                   <tr key={level.id}>
                     <td><strong>{level.variant.product.name}</strong><small className="table-secondary">{level.variant.name}</small></td>
                     <td>{level.variant.sku}</td>
-                    <td><span className={`stock-value${lowStock ? " stock-low" : ""}`}>{level.quantity}</span></td>
-                    <td>{level.reserved}</td>
-                    <td>{Math.max(0, level.quantity - level.reserved)}</td>
+                    <td><span className={`stock-value${lowStock ? " stock-low" : ""}`}>{formatPackageDisplay(packaging, level.quantity)}</span></td>
+                    <td>{formatPackageDisplay(packaging, level.reserved)}</td>
+                    <td>{formatPackageDisplay(packaging, available)}</td>
                     <td>{canAdjust
                       ? <InventoryReorderPointForm key={`${level.id}-${level.reorderPoint}`} variantId={level.variantId} reorderPoint={level.reorderPoint} />
-                      : level.reorderPoint}</td>
-                    <td>{quantityToReachReorderPoint(Math.max(0, level.quantity - level.reserved), level.reorderPoint)}</td>
+                      : formatPackageDisplay(packaging, level.reorderPoint)}</td>
+                    <td>{formatPackageDisplay(packaging, quantityToReachReorderPoint(available, level.reorderPoint))}</td>
                     <td>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeZone: organization.timezone }).format(level.updatedAt)}</td>
                     {canAdjust && <td>
                       <InventoryAdjustmentForm key={level.id} variantId={level.variantId} />

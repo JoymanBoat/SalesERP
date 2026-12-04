@@ -69,7 +69,7 @@ describe.skipIf(!url)("warehouse stock approval transactions", () => {
     storeId = store.id;
     await prisma.organizationStoreAssignment.create({ data: { organizationId, membershipId: staffMembershipId, storeId } });
     const product = await prisma.product.create({ data: { organizationId, name: "Approval product" } });
-    const variant = await prisma.productVariant.create({ data: { organizationId, productId: product.id, sku: "APPROVAL", unitPrice: 1 } });
+    const variant = await prisma.productVariant.create({ data: { organizationId, productId: product.id, sku: "APPROVAL", unitPrice: 1, singleUnitPrice: 1 } });
     variantId = variant.id;
     const initialLevel = await prisma.inventoryLevel.create({ data: { organizationId, storeId, variantId, quantity: 10, reserved: 3 } });
     levelId = initialLevel.id;

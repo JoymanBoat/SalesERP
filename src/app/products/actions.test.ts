@@ -275,7 +275,12 @@ describe("createProduct", () => {
             sku: "TEA-001",
             barcode: "0123456789012",
             unitPrice: expect.objectContaining({ s: 1 }),
+            singleUnitPrice: expect.objectContaining({ s: 1 }),
             costPrice: expect.objectContaining({ s: 1 }),
+            baseUnitName: "unit",
+            packageUnitName: null,
+            unitsPerPackage: 1,
+            sellMode: "UNIT_ONLY",
           },
         },
       },
@@ -376,6 +381,7 @@ describe("createProduct", () => {
       category: { findUnique: categoryFind },
       product: { updateMany: productUpdate },
       productVariant: { findFirst: variantFind, update: variantUpdate },
+      productPricingTier: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       auditLog: { create: auditCreate },
     }));
     const formData = new FormData();

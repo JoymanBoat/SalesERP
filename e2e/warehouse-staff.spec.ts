@@ -26,7 +26,7 @@ test("warehouse staff receive and transfer only assigned warehouse stock", async
     const warehouse = await prisma.store.create({ data: { organizationId: organization.id, name: "Assigned Warehouse", code: "WAREHOUSE", type: "WAREHOUSE" } });
     const other = await prisma.store.create({ data: { organizationId: organization.id, name: "Other Warehouse", code: "OTHER", type: "WAREHOUSE" } });
     const product = await prisma.product.create({ data: { organizationId: organization.id, name: "Warehouse Soap" } });
-    const variant = await prisma.productVariant.create({ data: { organizationId: organization.id, productId: product.id, sku: "SOAP", unitPrice: 10 } });
+    const variant = await prisma.productVariant.create({ data: { organizationId: organization.id, productId: product.id, sku: "SOAP", unitPrice: 10, singleUnitPrice: 10 } });
     await prisma.inventoryLevel.create({ data: { organizationId: organization.id, storeId: warehouse.id, variantId: variant.id, quantity: 3 } });
     const supplier = await prisma.supplier.create({ data: { organizationId: organization.id, businessName: "Delivery Supplier" } });
     const privateSupplier = await prisma.supplier.create({ data: { organizationId: organization.id, businessName: "Private Supplier" } });

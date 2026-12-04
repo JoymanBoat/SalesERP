@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import type { ReactNode } from "react";
 
 import { setProductArchived, updateProduct } from "@/app/products/actions";
+import { ProductPackagingFields } from "@/components/product-packaging-fields";
+import { formatPackageDisplay } from "@/lib/packaging";
 import { TAX_TREATMENTS, TAX_TREATMENT_LABELS, type TaxTreatmentValue } from "@/lib/tax";
 
 const idleState = { status: "idle" as const, message: "" };
@@ -27,6 +29,11 @@ export function ProductRow({
       barcode: string | null;
       unitPrice: string;
       costPrice: string | null;
+      baseUnitName: string;
+      packageUnitName: string | null;
+      unitsPerPackage: number;
+      sellMode: "UNIT_ONLY" | "PACKAGE_ONLY" | "BOTH";
+      pricingTiers: Array<{ minPackages: number; pricePerPackage: string }>;
       inventoryLevels: { quantity: number; reorderPoint: number }[];
     }[];
   };
@@ -63,6 +70,13 @@ export function ProductRow({
               <label>Barcode<input name="barcode" maxLength={64} defaultValue={variant.barcode ?? ""} /></label>
               <label>Category<select name="category" defaultValue={product.category?.name ?? ""}><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
               <label>Selling price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required defaultValue={variant.unitPrice} /></label>
+              <ProductPackagingFields initial={{
+                baseUnitName: variant.baseUnitName,
+                packageUnitName: variant.packageUnitName,
+                unitsPerPackage: variant.unitsPerPackage,
+                sellMode: variant.sellMode,
+                pricingTiers: variant.pricingTiers,
+              }} />
               <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={variant.costPrice ?? ""} /></label>
               <label>Tax treatment<select name="taxTreatment" defaultValue={product.taxTreatment}>{TAX_TREATMENTS.map((value) => <option key={value} value={value}>{TAX_TREATMENT_LABELS[value]}</option>)}</select></label>
               {updateState.message && (
@@ -81,7 +95,9 @@ export function ProductRow({
       <td>{variant?.sku ?? "—"}{product.variants.length > 1 && <small className="table-secondary">+ {product.variants.length - 1} more variants</small>}</td>
       <td>{product.category?.name ?? "Uncategorized"}</td>
       <td>{Number.isFinite(lowestPrice) ? `${product.variants.length > 1 ? "From " : ""}GH₵${lowestPrice.toFixed(2)}` : "—"}</td>
-      <td><span className={`stock-value${lowStock ? " stock-low" : ""}`}>{totalStock}</span>{product.variants.length > 1 && <small className="table-secondary">All variants</small>}</td>
+      <td><span className={`stock-value${lowStock ? " stock-low" : ""}`}>{product.variants.length === 1 && variant
+        ? formatPackageDisplay(variant, variant.inventoryLevels[0]?.quantity ?? 0)
+        : totalStock}</span>{product.variants.length > 1 && <small className="table-secondary">All variants · base units</small>}</td>
       {canManage && (
         <td>
           <form action={statusAction} className="product-status-form">

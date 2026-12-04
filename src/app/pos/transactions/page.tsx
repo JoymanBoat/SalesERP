@@ -6,6 +6,7 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { canManagePricing } from "@/lib/permissions";
 import { getPageCount, parsePage } from "@/lib/pagination";
 import { formatGhanaCedis } from "@/lib/currency";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { prisma } from "@/lib/prisma";
 import { getWorkspace } from "@/lib/workspace";
 
@@ -130,8 +131,14 @@ export default async function PosTransactionsPage({
               <div className="transaction-line-list">
                 {order.items.map((item) => (
                   <div key={item.id}>
-                    <span>{item.productName} · {item.sku} × {item.quantity}</span>
-                    <small>{formatGhanaCedis(item.lineTotal.toString())} · {returnedByItem.get(item.id) ?? 0} returned</small>
+                    <span>{item.productName} · {item.sku} · {item.packages === null || item.looseUnits === null
+                      ? `${item.quantity} units`
+                      : formatQuantityBreakdown(item.packages, item.looseUnits, item.packageUnitName, item.baseUnitName ?? "unit")}</span>
+                    <small>{item.appliedTierMin !== null && item.appliedTierPrice
+                      ? `${item.appliedTierMin}+ ${item.packageUnitName ?? "packages"} at ${formatGhanaCedis(item.appliedTierPrice.toString())} each · `
+                      : ""}
+                      {formatGhanaCedis(item.lineTotal.toString())} · {returnedByItem.get(item.id) ?? 0} returned
+                    </small>
                   </div>
                 ))}
               </div>

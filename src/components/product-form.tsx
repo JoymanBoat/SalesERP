@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 
 import { createProduct } from "@/app/products/actions";
+import { ProductPackagingFields } from "@/components/product-packaging-fields";
 import { GRA_TAX_INFORMATION_URL, TAX_TREATMENTS, TAX_TREATMENT_LABELS } from "@/lib/tax";
 
 const initialProductActionState = { status: "idle" as const, message: "" };
@@ -26,6 +27,7 @@ export function ProductForm({ categories }: { categories: Array<{ id: string; na
         <label>Category <span className="optional-label">Optional</span><select name="category" defaultValue=""><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
         <label>Selling price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required /></label>
       </div>
+      <ProductPackagingFields />
       <div className="form-grid">
         <label>Unit cost · GHS <span className="optional-label">Optional</span><input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" /></label>
         <label>Opening stock<input name="initialStock" type="number" min="0" max="1000000" step="1" defaultValue="0" required /></label>

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 
 import { canManagePricing, canOperateRegister } from "@/lib/permissions";
 import { giftCardRefundCents, giftCardTenderCents, hashGiftCardCode } from "@/lib/gift-cards";
-import { businessDateInTimeZone, calculatePromotionDiscount, calculateSaleTotals, canReserveInventoryQuantity, centsToDecimal, decimalToCents, eligiblePromotionSubtotal, loyaltyPointsDiscount, loyaltyPointsEarned, proratedLoyaltyPoints, promotionIsWithinDates, promotionMeetsMinimumSubtotal, returnedLineRefundCents } from "@/lib/pos";
+import { businessDateInTimeZone, calculateOrderItemSubtotal, calculatePackagingPrice, calculatePromotionDiscount, calculateSaleTotals, calculateUnitOnlyPrice, canReserveInventoryQuantity, centsToDecimal, decimalToCents, eligiblePromotionSubtotal, loyaltyPointsDiscount, loyaltyPointsEarned, proratedLoyaltyPoints, promotionIsWithinDates, promotionMeetsMinimumSubtotal, returnedLineRefundCents } from "@/lib/pos";
+import { formatQuantityBreakdown } from "@/lib/packaging";
 import { cashPaymentProvider } from "@/lib/payment-provider";
 import { beginPosApproval, finishPosApproval } from "@/lib/pos-approval";
 import { prisma } from "@/lib/prisma";
@@ -25,6 +26,57 @@ export type PosActionState = {
   giftCardLastFour?: string | null;
   giftCardRedeemed?: string;
 };
+
+type SellableVariant = {
+  id: string;
+  name: string;
+  sku: string;
+  unitPrice: Prisma.Decimal;
+  singleUnitPrice?: Prisma.Decimal;
+  trackInventory: boolean;
+  productId: string;
+  baseUnitName: string;
+  packageUnitName: string | null;
+  unitsPerPackage: number;
+  sellMode: "UNIT_ONLY" | "PACKAGE_ONLY" | "BOTH";
+  pricingTiers: Array<{ minPackages: number; maxPackages: number | null; pricePerPackage: Prisma.Decimal }>;
+  product: { name: string; taxTreatment: "STANDARD" | "ZERO_RATED" | "EXEMPT" | "RELIEVED" };
+};
+
+function priceCartLine(
+  quantity: number,
+  variant: SellableVariant,
+) {
+  const singleUnitPrice = variant.singleUnitPrice?.toString() ?? variant.unitPrice.toString();
+  const packages = variant.sellMode === "UNIT_ONLY" ? 0 : Math.floor(quantity / variant.unitsPerPackage);
+  const looseUnits = variant.sellMode === "UNIT_ONLY" ? quantity : quantity % variant.unitsPerPackage;
+  if (variant.sellMode === "PACKAGE_ONLY" && looseUnits > 0) {
+    throw new Error("SALE_PACKAGING_INVALID");
+  }
+  const price = variant.sellMode === "UNIT_ONLY"
+    ? {
+        grandTotal: calculateUnitOnlyPrice(quantity, singleUnitPrice),
+        appliedTier: null,
+      }
+    : calculatePackagingPrice(
+        packages,
+        looseUnits,
+        singleUnitPrice,
+        variant.pricingTiers.map((tier) => ({
+          minPackages: tier.minPackages,
+          maxPackages: tier.maxPackages,
+          pricePerPackage: tier.pricePerPackage.toString(),
+        })),
+        variant.unitsPerPackage,
+      );
+  return {
+    packages,
+    looseUnits,
+    singleUnitPrice,
+    lineSubtotal: price.grandTotal,
+    appliedTier: price.appliedTier,
+  };
+}
 
 function parseJson(value: FormDataEntryValue | null): unknown {
   if (typeof value !== "string") return null;
@@ -396,17 +448,35 @@ export async function saveSaleDraft(
           name: true,
           sku: true,
           unitPrice: true,
+          singleUnitPrice: true,
+          baseUnitName: true,
+          packageUnitName: true,
+          unitsPerPackage: true,
+          sellMode: true,
           trackInventory: true,
           productId: true,
+          pricingTiers: {
+            orderBy: { minPackages: "asc" },
+            select: { minPackages: true, maxPackages: true, pricePerPackage: true },
+          },
           product: { select: { name: true, taxTreatment: true } },
         },
       });
       if (variants.length !== parsed.data.lines.length) throw new Error("SALE_PRODUCT_NOT_AVAILABLE");
       const byId = new Map(variants.map((variant) => [variant.id, variant]));
+      const packagingByVariant = new Map<string, ReturnType<typeof priceCartLine>>();
       const pricedLines = parsed.data.lines.map((line) => {
         const variant = byId.get(line.variantId);
         if (!variant) throw new Error("SALE_PRODUCT_NOT_AVAILABLE");
-        return { ...line, unitPrice: variant.unitPrice.toString(), productId: variant.productId, taxTreatment: variant.product.taxTreatment };
+        const pricing = priceCartLine(line.quantity, variant);
+        packagingByVariant.set(variant.id, pricing);
+        return {
+          ...line,
+          unitPrice: pricing.singleUnitPrice,
+          lineSubtotal: pricing.lineSubtotal,
+          productId: variant.productId,
+          taxTreatment: variant.product.taxTreatment,
+        };
       });
       let promotion: { id: string; code: string; productIds: string[] } | null = null;
       let totals;
@@ -472,6 +542,7 @@ export async function saveSaleDraft(
         taxRates.custom = resolveCustomTaxRatesAt(schedule.custom, businessDate);
         totals = calculateSaleTotals(pricedLines, discount, taxRates, eligibleVariantIds);
       } catch (error) {
+        if (error instanceof Error && error.message === "SALE_PACKAGING_INVALID") throw error;
         if (error instanceof Error && (error.message.startsWith("PROMOTION_") || error.message.startsWith("LOYALTY_"))) throw error;
         throw new Error(error instanceof Error ? `SALE_TOTALS:${error.message}` : "SALE_TOTALS_INVALID");
       }
@@ -553,6 +624,8 @@ export async function saveSaleDraft(
               create: totals.lines.map((line) => {
                 const variant = byId.get(line.variantId);
                 if (!variant) throw new Error("SALE_PRODUCT_NOT_AVAILABLE");
+                const packaging = packagingByVariant.get(line.variantId);
+                if (!packaging) throw new Error("SALE_PACKAGING_INVALID");
                 return {
                   variantId: variant.id,
                   productName: variant.product.name,
@@ -566,6 +639,14 @@ export async function saveSaleDraft(
                   vatAmount: line.vatAmount,
                   nhilAmount: line.nhilAmount,
                   getfundAmount: line.getfundAmount,
+                  packages: packaging.packages,
+                  looseUnits: packaging.looseUnits,
+                  packageUnitName: variant.packageUnitName,
+                  baseUnitName: variant.baseUnitName,
+                  appliedTierMin: packaging.appliedTier?.minPackages ?? null,
+                  appliedTierPrice: packaging.appliedTier
+                    ? new Prisma.Decimal(packaging.appliedTier.pricePerPackage)
+                    : null,
                 };
               }),
             },
@@ -621,6 +702,8 @@ export async function saveSaleDraft(
               create: totals.lines.map((line) => {
                 const variant = byId.get(line.variantId);
                 if (!variant) throw new Error("SALE_PRODUCT_NOT_AVAILABLE");
+                const packaging = packagingByVariant.get(line.variantId);
+                if (!packaging) throw new Error("SALE_PACKAGING_INVALID");
                 return {
                   variantId: variant.id,
                   productName: variant.product.name,
@@ -634,6 +717,14 @@ export async function saveSaleDraft(
                   vatAmount: line.vatAmount,
                   nhilAmount: line.nhilAmount,
                   getfundAmount: line.getfundAmount,
+                  packages: packaging.packages,
+                  looseUnits: packaging.looseUnits,
+                  packageUnitName: variant.packageUnitName,
+                  baseUnitName: variant.baseUnitName,
+                  appliedTierMin: packaging.appliedTier?.minPackages ?? null,
+                  appliedTierPrice: packaging.appliedTier
+                    ? new Prisma.Decimal(packaging.appliedTier.pricePerPackage)
+                    : null,
                 };
               }),
             },
@@ -701,6 +792,7 @@ export async function saveSaleDraft(
     if (error instanceof Error && error.message === "LOYALTY_POINTS_UNAVAILABLE") return { status: "error", message: "The customer does not have enough loyalty points. Refresh the balance and try again." };
     if (error instanceof Error && error.message === "LOYALTY_DISCOUNT_CONFLICT") return { status: "error", message: "Redeem loyalty points separately from a promotion or manual discount." };
     if (error instanceof Error && error.message === "SALE_PRODUCT_NOT_AVAILABLE") return { status: "error", message: "One or more products are no longer active. Refresh and try again." };
+    if (error instanceof Error && error.message === "SALE_PACKAGING_INVALID") return { status: "error", message: "One or more products must be sold in full packages. Correct the cart quantity and try again." };
     if (error instanceof Error && error.message === "SALE_DRAFT_UNAVAILABLE") return { status: "error", message: "That held cart is no longer editable. Refresh to continue." };
     if (error instanceof Error && error.message === "SALE_DRAFT_CHANGED") return { status: "error", message: "This held cart changed on the server. Your local cart remains saved; discard local changes and reload before continuing.", conflict: true };
     if (error instanceof Error && error.message === "SALE_STOCK_RECORD_MISSING") return { status: "error", message: "An inventory record is missing; the held cart was not saved." };
@@ -804,11 +896,15 @@ export async function checkoutCash(
           ? order.items.filter((item) => item.variantId && item.variant && eligibleProductIds.includes(item.variant.productId))
           : order.items;
         if (eligibleItems.length === 0) throw new Error("PROMOTION_PRODUCTS_NOT_IN_CART");
-        const eligibleSubtotal = eligibleItems.reduce(
-          (subtotal, item) => subtotal.plus(item.unitPrice.mul(item.quantity)),
-          new Prisma.Decimal(0),
-        );
-        if (!promotionMeetsMinimumSubtotal(eligibleSubtotal.toFixed(2), promotion.minimumSubtotal.toString())) {
+        const eligibleSubtotal = centsToDecimal(eligibleItems.reduce((subtotal, item) =>
+          subtotal + decimalToCents(calculateOrderItemSubtotal({
+            quantity: item.quantity,
+            unitPrice: item.unitPrice.toString(),
+            packages: item.packages,
+            looseUnits: item.looseUnits,
+            appliedTierPrice: item.appliedTierPrice?.toString() ?? null,
+          })), 0n));
+        if (!promotionMeetsMinimumSubtotal(eligibleSubtotal, promotion.minimumSubtotal.toString())) {
           throw new Error("PROMOTION_MINIMUM_NOT_MET");
         }
         checkoutPromotion = { id: promotion.id, maxRedemptions: promotion.maxRedemptions };
@@ -910,6 +1006,12 @@ export async function checkoutCash(
           },
         });
         if (updated.count !== 1) throw new Error(`SALE_STOCK_SHORT:${item.productName}`);
+        const quantityBreakdown = formatQuantityBreakdown(
+          item.packages,
+          item.looseUnits,
+          item.packageUnitName,
+          item.baseUnitName ?? "unit",
+        );
         await transaction.inventoryMovement.create({
           data: {
             organizationId: organization.id,
@@ -918,7 +1020,9 @@ export async function checkoutCash(
             createdById: membership.userId,
             type: InventoryMovementType.SALE,
             quantityDelta: -item.quantity,
-            reason: `POS sale #${order.number}`,
+            reason: quantityBreakdown
+              ? `POS sale #${order.number} · ${quantityBreakdown}`
+              : `POS sale #${order.number}`,
             reference: order.id,
           },
         });

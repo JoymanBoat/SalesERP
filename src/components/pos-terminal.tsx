@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 
 import { checkoutCash, saveSaleDraft } from "@/app/pos/actions";
-import { calculatePromotionDiscount, calculateSaleTotals, eligiblePromotionSubtotal, findUniqueBarcodeMatch, loyaltyPointsDiscount, loyaltyPointsEarned, promotionIsWithinDates, promotionMeetsMinimumSubtotal } from "@/lib/pos";
+import { calculatePackagingPrice, calculatePromotionDiscount, calculateSaleTotals, calculateUnitOnlyPrice, eligiblePromotionSubtotal, findApplicablePricingTier, findUniqueBarcodeMatch, loyaltyPointsDiscount, loyaltyPointsEarned, promotionIsWithinDates, promotionMeetsMinimumSubtotal, type PricingTierInfo } from "@/lib/pos";
 import { formatGhanaCedis } from "@/lib/currency";
+import { formatPackageDisplay } from "@/lib/packaging";
 import { TAX_TREATMENT_LABELS, type TaxRates, type TaxTreatmentValue } from "@/lib/tax";
 import { offlineCartSnapshotSchema } from "@/lib/validation";
 
@@ -16,6 +17,11 @@ type PosProduct = {
   sku: string;
   barcode: string | null;
   price: string;
+  baseUnitName: string;
+  packageUnitName: string | null;
+  unitsPerPackage: number;
+  sellMode: "UNIT_ONLY" | "PACKAGE_ONLY" | "BOTH";
+  pricingTiers: PricingTierInfo[];
   taxTreatment: TaxTreatmentValue;
   available: number | null;
   inventoryMissing: boolean;
@@ -101,8 +107,24 @@ export function PosTerminal({
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const pricedLines = lines.map((line) => {
     const product = productById.get(line.variantId);
-    return product ? { ...line, unitPrice: product.price, productId: product.productId, taxTreatment: product.taxTreatment } : null;
-  }).filter((line): line is CartLine & { unitPrice: string; productId: string; taxTreatment: TaxTreatmentValue } => line !== null);
+    if (!product) return null;
+    const packages = product.sellMode === "UNIT_ONLY" ? 0 : Math.floor(line.quantity / product.unitsPerPackage);
+    const looseUnits = product.sellMode === "UNIT_ONLY" ? line.quantity : line.quantity % product.unitsPerPackage;
+    const lineSubtotal = product.sellMode === "UNIT_ONLY"
+      ? calculateUnitOnlyPrice(line.quantity, product.price)
+      : calculatePackagingPrice(packages, looseUnits, product.price, product.pricingTiers, product.unitsPerPackage).grandTotal;
+    return {
+      ...line,
+      unitPrice: product.price,
+      lineSubtotal,
+      productId: product.productId,
+      taxTreatment: product.taxTreatment,
+    };
+  }).filter((line): line is CartLine & { unitPrice: string; lineSubtotal: string; productId: string; taxTreatment: TaxTreatmentValue } => line !== null);
+  const invalidPackageOnlyLine = lines.find((line) => {
+    const product = productById.get(line.variantId);
+    return product?.sellMode === "PACKAGE_ONLY" && line.quantity % product.unitsPerPackage !== 0;
+  });
   const selectedPromotion = promotions.find(({ code }) => code === promotionCode.trim().toUpperCase());
   const selectedCustomer = customers.find(({ id }) => id === customerId);
   let baseTotals;
@@ -111,6 +133,10 @@ export function PosTerminal({
   let totalsError = "";
   let promotionEligibleVariantIds: string[] | undefined;
   try {
+    if (invalidPackageOnlyLine) {
+      const product = productById.get(invalidPackageOnlyLine.variantId);
+      throw new RangeError(`${product?.name ?? "This product"} must be sold in full ${product?.packageUnitName ?? "packages"}.`);
+    }
     if (loyaltyPointsRedeemed > 0) effectiveDiscount = loyaltyPointsDiscount(loyaltyPointsRedeemed);
     baseTotals = pricedLines.length ? calculateSaleTotals(pricedLines, "0", taxRates) : null;
     if (loyaltyPointsRedeemed > 0 && (promotionCode.trim() || Number(discountTotal) > 0)) {
@@ -255,16 +281,17 @@ export function PosTerminal({
 
   function addProduct(productId: string) {
     const product = productById.get(productId);
-    if (!product || (product.available !== null && product.available < 1)) return false;
+    const increment = product?.sellMode === "PACKAGE_ONLY" ? product.unitsPerPackage : 1;
+    if (!product || (product.available !== null && product.available < increment)) return false;
     const existing = lines.find((line) => line.variantId === productId);
-    if (existing && product.available !== null && existing.quantity >= product.available) return false;
+    if (existing && product.available !== null && existing.quantity + increment > product.available) return false;
     setLines((current) => {
       const existing = current.find((line) => line.variantId === productId);
       if (existing) {
-        if (product.available !== null && existing.quantity >= product.available) return current;
-        return current.map((line) => line.variantId === productId ? { ...line, quantity: line.quantity + 1 } : line);
+        if (product.available !== null && existing.quantity + increment > product.available) return current;
+        return current.map((line) => line.variantId === productId ? { ...line, quantity: line.quantity + increment } : line);
       }
-      return [...current, { variantId: productId, quantity: 1 }];
+      return [...current, { variantId: productId, quantity: increment }];
     });
     return true;
   }
@@ -330,9 +357,9 @@ export function PosTerminal({
         {scanMessage && <p className="table-secondary" role="status" aria-live="polite">{scanMessage}</p>}
         <div className="pos-product-list">
           {visibleProducts.map((product) => (
-            <button className="pos-product-option" key={product.id} type="button" onClick={() => addProduct(product.id)} disabled={product.available !== null && product.available < 1}>
-              <span><strong>{product.name}</strong><small>{product.sku} · {TAX_TREATMENT_LABELS[product.taxTreatment]}{product.inventoryMissing ? " · inventory record missing" : product.available === null ? " · stock not tracked" : ` · ${product.available} available`}</small></span>
-              <strong>{currency} {Number(product.price).toFixed(2)}</strong>
+            <button className="pos-product-option" key={product.id} type="button" onClick={() => addProduct(product.id)} disabled={product.available !== null && product.available < (product.sellMode === "PACKAGE_ONLY" ? product.unitsPerPackage : 1)}>
+              <span><strong>{product.name}</strong><small>{product.sku} · {TAX_TREATMENT_LABELS[product.taxTreatment]}{product.inventoryMissing ? " · inventory record missing" : product.available === null ? " · stock not tracked" : ` · ${formatPackageDisplay({ baseUnitName: product.baseUnitName, packageUnitName: product.packageUnitName, unitsPerPackage: product.unitsPerPackage, sellMode: product.sellMode }, product.available)} available`}</small></span>
+              <strong>{currency} {Number(product.price).toFixed(2)} / {product.baseUnitName}</strong>
             </button>
           ))}
           {visibleProducts.length === 0 && <p className="report-empty">No active products match this search.</p>}
@@ -373,11 +400,13 @@ export function PosTerminal({
               {lines.map((line) => {
                 const product = productById.get(line.variantId);
                 if (!product) return null;
+                const packageCount = product.sellMode === "UNIT_ONLY" ? 0 : Math.floor(line.quantity / product.unitsPerPackage);
+                const appliedTier = findApplicablePricingTier(product.pricingTiers, packageCount);
                 return (
                   <div className="pos-cart-line" key={line.variantId}>
-                    <span><strong>{product.name}</strong><small>{product.sku} · {currency} {Number(product.price).toFixed(2)} each · {TAX_TREATMENT_LABELS[product.taxTreatment]}</small></span>
-                    <label className="visually-hidden" htmlFor={`pos-quantity-${line.variantId}`}>Quantity for {product.name}</label>
-                    <input id={`pos-quantity-${line.variantId}`} type="number" min="1" max={product.available ?? 1000000} step="1" value={line.quantity} onChange={(event) => setLines((current) => current.map((item) => item.variantId === line.variantId ? { ...item, quantity: Number(event.target.value) } : item))} />
+                    <span><strong>{product.name}</strong><small>{product.sku} · {currency} {Number(product.price).toFixed(2)} / {product.baseUnitName} · {TAX_TREATMENT_LABELS[product.taxTreatment]}</small><small>{formatPackageDisplay({ baseUnitName: product.baseUnitName, packageUnitName: product.sellMode === "UNIT_ONLY" ? null : product.packageUnitName, unitsPerPackage: product.unitsPerPackage, sellMode: product.sellMode }, line.quantity)}</small>{appliedTier && <small>{appliedTier.minPackages}+ {product.packageUnitName} · {currency} {Number(appliedTier.pricePerPackage).toFixed(2)} per package</small>}</span>
+                    <label className="visually-hidden" htmlFor={`pos-quantity-${line.variantId}`}>Quantity in {product.baseUnitName} for {product.name}</label>
+                    <input id={`pos-quantity-${line.variantId}`} type="number" min={product.sellMode === "PACKAGE_ONLY" ? product.unitsPerPackage : 1} max={product.available ?? 1000000} step={product.sellMode === "PACKAGE_ONLY" ? product.unitsPerPackage : 1} value={line.quantity} onChange={(event) => setLines((current) => current.map((item) => item.variantId === line.variantId ? { ...item, quantity: Number(event.target.value) } : item))} />
                     <button className="pos-remove-line" type="button" onClick={() => setLines((current) => current.filter((item) => item.variantId !== line.variantId))} aria-label={`Remove ${product.name}`}>Remove</button>
                   </div>
                 );

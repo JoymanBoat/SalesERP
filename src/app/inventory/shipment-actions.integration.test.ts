@@ -80,7 +80,7 @@ describe.skipIf(!url)("shipment transactions on isolated PostgreSQL", () => {
     destinationId = destination.id;
     const product = await prisma.product.create({ data: { organizationId, name: "Test product" } });
     const variants = await Promise.all(["ONE", "TWO"].map((sku) => prisma.productVariant.create({
-      data: { organizationId, productId: product.id, sku, unitPrice: 1 },
+      data: { organizationId, productId: product.id, sku, unitPrice: 1, singleUnitPrice: 1 },
     })));
     variantIds = variants.map(({ id }) => id);
     await prisma.inventoryLevel.createMany({

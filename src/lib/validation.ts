@@ -53,6 +53,32 @@ const saleLineSchema = z.object({
   quantity: z.number().int().min(1).max(1_000_000),
 });
 
+const productPackagingFields = {
+  baseUnitName: z.string().trim().min(1).max(40).optional().default("unit"),
+  packageUnitName: z.string().trim().max(40).optional().default(""),
+  unitsPerPackage: z.coerce.number().int().min(1).max(1_000_000).optional().default(1),
+  sellMode: z.enum(["UNIT_ONLY", "PACKAGE_ONLY", "BOTH"]).optional().default("UNIT_ONLY"),
+  pricingTiers: z.array(z.object({
+    minPackages: z.number().int().min(1).max(1_000_000),
+    pricePerPackage: moneyInput.refine((value) => Number(value) > 0),
+  })).max(20).optional().default([]),
+};
+
+const packagingValidation = <T extends z.ZodTypeAny>(schema: T) => schema.refine((value) => {
+  const data = value as {
+    baseUnitName?: string;
+    packageUnitName?: string;
+    unitsPerPackage?: number;
+    sellMode?: "UNIT_ONLY" | "PACKAGE_ONLY" | "BOTH";
+    pricingTiers?: Array<{ minPackages: number; pricePerPackage: string }>;
+  };
+  const packageName = data.packageUnitName?.trim() ?? "";
+  if (data.sellMode !== "UNIT_ONLY" && !packageName) return false;
+  if (!packageName && data.unitsPerPackage !== 1) return false;
+  if (data.pricingTiers?.length && !packageName) return false;
+  return new Set(data.pricingTiers?.map(({ minPackages }) => minPackages) ?? []).size === (data.pricingTiers?.length ?? 0);
+}, "Set a package name for package sales and use unique pricing tier quantities.");
+
 export const offlineCartSnapshotSchema = z.object({
   version: z.literal(1),
   savedAt: z.string().datetime(),
@@ -176,7 +202,7 @@ export const giftCardStatusSchema = z.object({
   active: z.enum(["true", "false"]).transform((value) => value === "true"),
 });
 
-export const productInputSchema = z.object({
+const productInputBaseSchema = z.object({
   name: z.string().trim().min(2).max(120),
   sku: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9._-]+$/, "Use letters, numbers, dots, dashes, or underscores for the SKU."),
   barcode: z.string().trim().max(64).optional(),
@@ -186,24 +212,28 @@ export const productInputSchema = z.object({
   initialStock: z.coerce.number().int().min(0).max(1_000_000),
   reorderPoint: z.coerce.number().int().min(0).max(1_000_000),
   taxTreatment: z.enum(TAX_TREATMENTS).default("STANDARD"),
+  ...productPackagingFields,
 });
 
-export const productUpdateSchema = productInputSchema.omit({
+export const productInputSchema = packagingValidation(productInputBaseSchema);
+
+export const productUpdateSchema = packagingValidation(productInputBaseSchema.omit({
   initialStock: true,
   reorderPoint: true,
 }).extend({
   productId: z.string().cuid(),
-});
+}));
 
-export const productVariantInputSchema = z.object({
+const productVariantInputBaseSchema = z.object({
   productId: z.string().cuid(),
   name: z.string().trim().min(1).max(80),
-  sku: productInputSchema.shape.sku,
-  barcode: productInputSchema.shape.barcode,
-  unitPrice: productInputSchema.shape.unitPrice,
-  costPrice: productInputSchema.shape.costPrice,
-  initialStock: productInputSchema.shape.initialStock,
-  reorderPoint: productInputSchema.shape.reorderPoint,
+  sku: productInputBaseSchema.shape.sku,
+  barcode: productInputBaseSchema.shape.barcode,
+  unitPrice: productInputBaseSchema.shape.unitPrice,
+  costPrice: productInputBaseSchema.shape.costPrice,
+  initialStock: productInputBaseSchema.shape.initialStock,
+  reorderPoint: productInputBaseSchema.shape.reorderPoint,
+  ...productPackagingFields,
   optionValues: z.array(z.object({
     optionId: z.string().cuid(),
     value: z.string().trim().max(80),
@@ -213,12 +243,14 @@ export const productVariantInputSchema = z.object({
   ).optional().default([]),
 });
 
-export const productVariantUpdateSchema = productVariantInputSchema.omit({
+export const productVariantInputSchema = packagingValidation(productVariantInputBaseSchema);
+
+export const productVariantUpdateSchema = packagingValidation(productVariantInputBaseSchema.omit({
   initialStock: true,
   reorderPoint: true,
 }).extend({
   variantId: z.string().cuid(),
-});
+}));
 
 export const productOptionSchema = z.object({
   name: z.string().trim().min(1, "Enter an option name.").max(40)
