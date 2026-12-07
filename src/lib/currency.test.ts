@@ -212,6 +212,11 @@ describe("product and inventory validation", () => {
         initialStock: 4,
         reorderPoint: 2,
         taxTreatment: "STANDARD",
+        baseUnitName: "unit",
+        packageUnitName: "",
+        unitsPerPackage: 1,
+        sellMode: "UNIT_ONLY",
+        pricingTiers: [],
       },
     ]);
     expect(() => parseProductImportCsv(`${csv}Kente Runner Two,KNT-1,,Textiles,10,5,0,2\r\n`)).toThrow(/appears more than once/);
