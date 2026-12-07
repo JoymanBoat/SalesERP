@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("owner dispatches multiple products to a warehouse and confirms a partial receipt", async ({ page }, testInfo) => {
   const unique = `${Date.now()}-${testInfo.project.name}`;

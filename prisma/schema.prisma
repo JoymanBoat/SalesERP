@@ -147,6 +147,11 @@ enum SellMode {
   BOTH
 }
 
+enum PackagingTypeKind {
+  UNIT
+  PACKAGE
+}
+
 model Organization {
   id                      String                       @id @default(cuid())
   name                    String
@@ -197,6 +202,18 @@ model Organization {
   subscriptionPayments    SubscriptionPayment[]
   subscription            OrganizationSubscription?
   pricingTiers            ProductPricingTier[]
+  packagingTypes          PackagingType[]
+}
+
+model PackagingType {
+  id             String       @id @default(cuid())
+  organizationId String
+  kind           PackagingTypeKind
+  name           String
+  enabled        Boolean      @default(true)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind, name])
 }
 
 model OrganizationProfile {
@@ -469,6 +486,7 @@ model Product {
   @@index([organizationId, archivedAt])
   @@index([categoryId])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+  @@map("Item")
 }
 
 model ProductVariant {

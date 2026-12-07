@@ -54,9 +54,7 @@ function RemoveMemberForm({
   const [state, action, pending] = useActionState(removeOrganizationMember, initialState);
 
   return (
-    <form action={action} className="team-remove-form" onSubmit={(event) => {
-      if (!window.confirm(`Remove ${email}'s access to this organization?`)) event.preventDefault();
-    }}>
+    <form action={action} className="team-remove-form" data-confirm-message={`Remove ${email}'s access to this organization?`}>
       <input type="hidden" name="membershipId" value={membershipId} />
       <button className="button-quiet team-remove-button" type="submit" disabled={pending}>{pending ? "Removing..." : "Remove access"}</button>
       {state.message && <span className={state.status === "error" ? "inline-error" : "inline-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</span>}

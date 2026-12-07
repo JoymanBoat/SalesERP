@@ -52,7 +52,7 @@ export async function switchActiveStore(formData: FormData): Promise<void> {
         ? {}
         : { employeeAssignments: { some: { membershipId: membership.id } } }),
     },
-    select: { id: true },
+    select: { id: true, type: true },
   });
   if (!selectedStore) redirect("/dashboard?storeError=unavailable");
 
@@ -66,7 +66,7 @@ export async function switchActiveStore(formData: FormData): Promise<void> {
   };
   cookieStore.set("saleserp-organization-id", organization.id, cookieOptions);
   cookieStore.set("saleserp-store-id", selectedStore.id, cookieOptions);
-  redirect(membership.role === MembershipRole.WAREHOUSE_STAFF ? "/inventory" : "/dashboard");
+  redirect(selectedStore.type === "WAREHOUSE" ? "/inventory" : "/dashboard");
 }
 
 export async function createStore(

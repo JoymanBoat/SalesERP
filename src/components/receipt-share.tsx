@@ -20,7 +20,7 @@ export function ReceiptShare({ orderId, customerPhone }: { orderId: string; cust
       <label>Customer phone number
         <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="e.g. 024 123 4567 or +233..." />
       </label>
-      <form action={action}>
+      <form action={action} data-confirmation="skip">
         <input type="hidden" name="orderId" value={orderId} />
         <button className="button-quiet" type="submit" disabled={pending || !number}>{pending ? "Preparing..." : "Prepare receipt link"}</button>
       </form>

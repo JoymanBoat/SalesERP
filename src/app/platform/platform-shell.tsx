@@ -2,12 +2,13 @@ import { Building2, ClipboardList, Layers3, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { SignOutButton } from "@/components/sign-out-button";
+import { MutationConfirmation } from "@/components/mutation-confirmation";
 
 import "./platform.css";
 
 export function PlatformShell({ active, children }: { active: "businesses" | "audit" | "packages"; children: React.ReactNode }) {
   return (
-    <div className="platform-shell">
+    <MutationConfirmation><div className="platform-shell">
       <aside className="platform-sidebar">
         <Link href="/platform" className="platform-brand">
           <span className="platform-brand-mark">O</span>
@@ -31,6 +32,6 @@ export function PlatformShell({ active, children }: { active: "businesses" | "au
         </div>
       </aside>
       <main className="platform-main">{children}</main>
-    </div>
+    </div></MutationConfirmation>
   );
 }

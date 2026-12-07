@@ -12,7 +12,7 @@ export function OrganizationSwitcher({
   if (organizations.length <= 1) return null;
 
   return (
-    <form action={switchActiveOrganization} className="store-switcher-form">
+    <form action={switchActiveOrganization} className="store-switcher-form" data-confirmation="skip">
       <label htmlFor="active-organization">Business</label>
       <select
         id="active-organization"

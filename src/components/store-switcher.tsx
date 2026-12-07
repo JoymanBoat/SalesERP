@@ -12,7 +12,7 @@ export function StoreSwitcher({
   if (stores.length <= 1) return null;
 
   return (
-    <form action={switchActiveStore} className="store-switcher-form">
+    <form action={switchActiveStore} className="store-switcher-form" data-confirmation="skip">
       <label htmlFor="active-store">Active store</label>
       <select
         id="active-store"

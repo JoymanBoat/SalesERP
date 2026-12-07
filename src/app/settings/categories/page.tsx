@@ -25,7 +25,7 @@ export default async function CategorySettingsPage() {
         <div>
           <p className="breadcrumbs"><Link href="/settings">Settings</Link> / Item categories</p>
           <h1>Item categories</h1>
-          <p className="header-note">Organize your product catalog.</p>
+          <p className="header-note">Organize your item catalog.</p>
           <Link className="report-export-link workspace-back-link" href="/settings">Back to settings</Link>
         </div>
       </header>

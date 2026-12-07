@@ -266,23 +266,29 @@ export default async function ReportsPage({
         <article className="metric-card"><p>All orders</p><strong>{orderCount.toLocaleString("en-GH")}</strong><span>Including open and cancelled orders</span></article>
       </section>
 
-      <section className="report-panel" aria-labelledby="report-transactions-heading">
+      <section className="report-panel report-transactions-panel" aria-labelledby="report-transactions-heading">
         <div className="report-panel-heading">
           <div><p className="eyebrow">Sales</p><h2 id="report-transactions-heading">Transactions</h2></div>
           <span>{periodLabel} · {store.name}</span>
+        </div>
+        <div className="report-transaction-summary">
+          <span><strong>{paidOrderCount.toLocaleString("en-GH")}</strong>completed sales</span>
+          <span><strong>{formatGhanaCedis(salesTotal)}</strong>net sales</span>
+          <span><strong>{averageOrder}</strong>average order</span>
         </div>
         {transactions.length > 0 ? (
           <>
             <div className="table-scroll">
               <table className="data-table">
-                <thead><tr><th>Sale</th><th>Date</th><th>Status</th><th>Total</th></tr></thead>
+                <thead><tr><th>Sale</th><th>Date</th><th>Status</th><th>Total</th><th>Action</th></tr></thead>
                 <tbody>
                   {transactions.map((transaction) => (
                     <tr key={transaction.id}>
-                      <td>#{transaction.number}</td>
+                      <td><strong className="transaction-number">#{transaction.number}</strong><small className="table-secondary">Transaction receipt</small></td>
                       <td>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(transaction.createdAt)}</td>
-                      <td>{transaction.status.replaceAll("_", " ")}</td>
-                      <td>{formatGhanaCedis(transaction.total.toString())}</td>
+                      <td><span className={`transaction-status transaction-status-${transaction.status.toLowerCase()}`}>{transaction.status.replaceAll("_", " ")}</span></td>
+                      <td><strong className="transaction-total">{formatGhanaCedis(transaction.total.toString())}</strong></td>
+                      <td><Link className="transaction-view-link" href={`/pos/receipt/${transaction.id}`}>View</Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -411,7 +417,7 @@ export default async function ReportsPage({
       <div className="reports-detail-grid">
         <section className="report-panel" aria-labelledby="top-products-heading">
           <div className="report-panel-heading">
-            <div><p className="eyebrow">Product mix</p><h2 id="top-products-heading">Top products</h2></div>
+            <div><p className="eyebrow">Item mix</p><h2 id="top-products-heading">Top items</h2></div>
             <span>Paid orders · item sales</span>
           </div>
           {topProducts.length ? (
@@ -424,7 +430,7 @@ export default async function ReportsPage({
                 </li>
               ))}
             </ol>
-          ) : <p className="report-empty">Product sales will appear after paid orders are recorded.</p>}
+          ) : <p className="report-empty">Item sales will appear after paid orders are recorded.</p>}
         </section>
 
         <section className="report-panel" aria-labelledby="payment-methods-heading">

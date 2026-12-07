@@ -366,7 +366,7 @@ export async function createProductVariantBatch(
   try {
     await prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`
-        SELECT "id" FROM "Product"
+        SELECT "id" FROM "Item"
         WHERE "id" = ${input.data.productId} AND "organizationId" = ${organization.id}
         FOR UPDATE
       `;
@@ -462,7 +462,7 @@ export async function createProductVariant(
   try {
     await prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`
-        SELECT "id" FROM "Product"
+        SELECT "id" FROM "Item"
         WHERE "id" = ${input.productId} AND "organizationId" = ${organization.id}
         FOR UPDATE
       `;
@@ -720,7 +720,7 @@ export async function deleteProductVariant(
   try {
     await prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`
-        SELECT "id" FROM "Product"
+        SELECT "id" FROM "Item"
         WHERE "id" = ${parsed.data.productId} AND "organizationId" = ${organization.id}
         FOR UPDATE
       `;

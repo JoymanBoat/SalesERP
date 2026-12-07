@@ -9,6 +9,7 @@ import { ProductVariantsManager } from "@/components/product-variants-manager";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { buildProductWhere } from "@/lib/catalog";
 import { getPageCount, parsePage } from "@/lib/pagination";
+import { packagingTypeChoices } from "@/lib/packaging-types";
 import { canManageCatalog } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getWorkspace } from "@/lib/workspace";
@@ -29,7 +30,7 @@ export default async function ProductsPage({
     organizationId: organization.id,
     ...buildProductWhere(query, showArchived),
   };
-  const [productCount, productOptions, categories] = await Promise.all([
+  const [productCount, productOptions, categories, packagingOverrides] = await Promise.all([
     prisma.product.count({ where }),
     prisma.productOption.findMany({
       where: { organizationId: organization.id },
@@ -41,7 +42,12 @@ export default async function ProductsPage({
       orderBy: [{ name: "asc" }, { id: "asc" }],
       select: { id: true, name: true },
     }),
+    prisma.packagingType.findMany({
+      where: { organizationId: organization.id },
+      select: { kind: true, name: true, enabled: true },
+    }),
   ]);
+  const packagingChoices = packagingTypeChoices(packagingOverrides);
   const pageCount = getPageCount(productCount, pageSize);
   const page = Math.min(parsePage(rawPage), pageCount);
   const products = await prisma.product.findMany({
@@ -87,15 +93,15 @@ export default async function ProductsPage({
     >
       <header className="workspace-header">
         <div>
-          <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Products</p>
-          <h1>Product catalog</h1>
-          <p className="header-note">{showArchived ? `Review archived products for ${store.name}.` : `Manage the items and prices available in ${store.name}.`}</p>
+          <p className="breadcrumbs"><Link href="/dashboard">Workspace</Link> / Items</p>
+          <h1>Item catalog</h1>
+          <p className="header-note">{showArchived ? `Review archived items for ${store.name}.` : `Manage the items and prices available in ${store.name}.`}</p>
         </div>
-        <div className="header-store">{productCount.toLocaleString("en-GH")} products<span>{showArchived ? "Archived catalog" : "Active catalog"}</span></div>
+        <div className="header-store">{productCount.toLocaleString("en-GH")} items<span>{showArchived ? "Archived catalog" : "Active catalog"}</span></div>
       </header>
 
       <div className="section-heading">
-        <div><p className="eyebrow">Catalog management</p><h2>Products</h2></div>
+        <div><p className="eyebrow">Catalog management</p><h2>Items</h2></div>
         <div className="catalog-actions">
           <a className="customer-filter-link" href={`/products/export?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(showArchived ? { status: "archived" } : {}) }).toString()}`}>Export CSV</a>
           <Link className="customer-filter-link" href={showArchived ? "/products" : "/products?status=archived"}>
@@ -114,9 +120,9 @@ export default async function ProductsPage({
             </p>
           )}
           <form className="search-form" method="get" role="search">
-            <label className="visually-hidden" htmlFor="product-search">Search products, SKUs, barcodes, or categories</label>
+            <label className="visually-hidden" htmlFor="product-search">Search items, SKUs, barcodes, or categories</label>
             {showArchived && <input type="hidden" name="status" value="archived" />}
-            <input id="product-search" name="q" type="search" defaultValue={query} placeholder="Search products, SKUs, barcodes..." maxLength={80} />
+            <input id="product-search" name="q" type="search" defaultValue={query} placeholder="Search items, SKUs, barcodes..." maxLength={80} />
             <button className="button-quiet" type="submit">Search</button>
             {query && <Link className="clear-search" href={showArchived ? "/products?status=archived" : "/products"}>Clear</Link>}
           </form>
@@ -143,6 +149,7 @@ export default async function ProductsPage({
                       }}
                       canManage={canManage}
                       categories={categories}
+                      packagingChoices={packagingChoices}
                       showArchived={showArchived}
                       variantsManager={
                         canManage && !showArchived
@@ -163,6 +170,7 @@ export default async function ProductsPage({
                                 })),
                               }))}
                               options={productOptions}
+                              packagingChoices={packagingChoices}
                             />
                           : null
                       }
@@ -170,7 +178,7 @@ export default async function ProductsPage({
                   );
                 })}
                 {products.length === 0 && (
-                  <tr><td className="table-empty" colSpan={canManage ? 6 : 5}>{query ? `No products match “${query}”.` : showArchived ? "No archived products." : "No products yet. Add your first product to start tracking stock."}</td></tr>
+                  <tr><td className="table-empty" colSpan={canManage ? 6 : 5}>{query ? `No items match “${query}”.` : showArchived ? "No archived items." : "No items yet. Add your first item to start tracking stock."}</td></tr>
                 )}
               </tbody>
             </table>
@@ -179,11 +187,11 @@ export default async function ProductsPage({
 
         {!showArchived && <aside className="form-panel">
           <p className="eyebrow">Add to catalog</p>
-          <h2>New product</h2>
+          <h2>New item</h2>
           <p className="form-intro">Creates a default variant and opening stock for this store. SKU must be unique in your business.</p>
           {canManage
-            ? <><ProductForm categories={categories} />{membership.role === "OWNER" && <p className="form-intro"><Link href="/settings/categories">Manage item categories in Settings</Link></p>}</>
-            : <p className="permission-note">Your role can view the catalog, but cannot create products.</p>}
+            ? <><ProductForm categories={categories} packagingChoices={packagingChoices} />{membership.role === "OWNER" && <p className="form-intro"><Link href="/settings/categories">Manage item categories</Link> · <Link href="/settings/packaging">Manage packaging and unit types</Link></p>}</>
+            : <p className="permission-note">Your role can view the catalog, but cannot create items.</p>}
         </aside>}
       </div>
       {productCount > 0 && (

@@ -82,7 +82,7 @@ export async function GET(request: Request) {
             level."reorderPoint"
           FROM "InventoryLevel" AS level
           INNER JOIN "ProductVariant" AS variant ON variant."id" = level."variantId"
-          INNER JOIN "Product" AS product ON product."id" = variant."productId"
+          INNER JOIN "Item" AS product ON product."id" = variant."productId"
           LEFT JOIN "Category" AS category ON category."id" = product."categoryId"
           WHERE level."organizationId" = ${organization.id}
             AND level."storeId" = ${store.id}

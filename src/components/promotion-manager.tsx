@@ -95,7 +95,7 @@ export function PromotionManager({ promotions, currency, products, totalCount }:
               {products.map((product) => (
                 <label key={product.id}><input type="checkbox" name="productIds" value={product.id} /><span>{product.name}</span></label>
               ))}
-              {products.length === 0 && <small className="table-secondary">Create an active product first to restrict this promotion.</small>}
+              {products.length === 0 && <small className="table-secondary">Create an active item first to restrict this promotion.</small>}
             </div>
           </fieldset>
           <label>Minimum spend ({currency}) <span className="optional-label">Optional; 0 means no minimum</span><input name="minimumSubtotal" type="number" min="0" max="9999999999.99" step="0.01" defaultValue="0" /></label>

@@ -63,7 +63,7 @@ export function InventoryTransferForm({
         </div>
       ))}
       <span className="field-hint">Variants are limited to the current stock table page. Each variant can appear once.</span>
-      <button className="button-quiet" type="button" disabled={lines.length >= 25} onClick={() => setLines([...lines, nextLine.current++])}>Add product</button>
+      <button className="button-quiet" type="button" disabled={lines.length >= 25} onClick={() => setLines([...lines, nextLine.current++])}>Add item</button>
       <label>Reason or reference<input name="reason" minLength={3} maxLength={160} required placeholder="e.g. Replenishment request" /></label>
       {state.message && <p className={state.status === "error" ? "form-error" : "form-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
       <button className="button-primary" type="submit" disabled={pending || variants.length === 0 || stores.length === 0}>

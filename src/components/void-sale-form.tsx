@@ -13,9 +13,7 @@ export function VoidSaleForm({ orderId, number, canManage }: { orderId: string; 
   useEffect(() => { setKey(crypto.randomUUID()); }, []);
 
   return (
-    <form action={action} className="pos-void-form" onSubmit={(event) => {
-      if (canManage && !window.confirm(`Void held sale #${number}? This cannot be undone.`)) event.preventDefault();
-    }}>
+    <form action={action} className="pos-void-form" data-confirm-message={canManage ? `Void held sale #${number}? This cannot be undone.` : undefined}>
       <input type="hidden" name="orderId" value={orderId} />
       {!canManage && <><input type="hidden" name="type" value="VOID" /><input type="hidden" name="idempotencyKey" value={key} /></>}
       <label>

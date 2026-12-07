@@ -325,9 +325,9 @@ export function PosTerminal({
       {localCartSaved && !recoveredLocalCart && !effectiveOrderId && lines.length > 0 && <p className="table-secondary" role="status">Cart changes are saved on this device. Save it as a held cart to reserve stock on the server.</p>}
       {localCartError && <p className="form-error" role="alert">{localCartError}</p>}
       <section className="data-panel pos-product-panel" aria-labelledby="pos-products-heading">
-        <div className="panel-title-row"><div><h2 id="pos-products-heading">Products</h2><p>Select items to add them to the sale. Stock held by this cart remains available when you resume it.</p></div><span className="table-count">{products.length} listed</span></div>
+        <div className="panel-title-row"><div><h2 id="pos-products-heading">Items</h2><p>Select items to add them to the sale. Stock held by this cart remains available when you resume it.</p></div><span className="table-count">{products.length} listed</span></div>
         <a className="pos-mobile-jump" href="#pos-cart-heading">View current sale ({lines.length} {lines.length === 1 ? "item" : "items"})</a>
-        <label className="visually-hidden" htmlFor="pos-product-search">Search products by name, SKU, or barcode; scan a barcode and press Enter to add it</label>
+        <label className="visually-hidden" htmlFor="pos-product-search">Search items by name, SKU, or barcode; scan a barcode and press Enter to add it</label>
         <input
           id="pos-product-search"
           className="pos-product-search"
@@ -362,16 +362,17 @@ export function PosTerminal({
               <strong>{currency} {Number(product.price).toFixed(2)} / {product.baseUnitName}</strong>
             </button>
           ))}
-          {visibleProducts.length === 0 && <p className="report-empty">No active products match this search.</p>}
+          {visibleProducts.length === 0 && <p className="report-empty">No active items match this search.</p>}
         </div>
       </section>
 
       <section className="data-panel pos-cart-panel" aria-labelledby="pos-cart-heading">
         <div className="panel-title-row"><div><h2 id="pos-cart-heading">{initialDraft ? `Held sale #${initialDraft.id.slice(-6)}` : "Current sale"}</h2><p>Saving a held cart reserves tracked stock. Reservations are released at checkout or when a manager voids the cart.</p></div><Link className="report-export-link" href="/pos">New cart</Link></div>
-        <a className="pos-mobile-jump" href="#pos-products-heading">Back to products</a>
+        <a className="pos-mobile-jump" href="#pos-products-heading">Back to items</a>
         <form
           action={saveAction}
           className="pos-cart-form"
+          data-confirmation="skip"
           onSubmit={(event) => {
             if (isOnline !== true || localCartConflict || needsServerReload) {
               event.preventDefault();
@@ -412,7 +413,7 @@ export function PosTerminal({
                 );
               })}
             </div>
-          ) : <p className="report-empty">Add a product to start a cart.</p>}
+          ) : <p className="report-empty">Add an item to start a cart.</p>}
           <label>
             Promotion code <span className="optional-label">Optional</span>
             <input
@@ -519,6 +520,7 @@ export function PosTerminal({
           <form
             action={checkoutAction}
             className="pos-checkout-form"
+            data-confirm-message="Complete this sale and record the payment?"
             onSubmit={(event) => {
               if (isOnline !== true || hasUnsyncedLocalCart || localCartConflict || needsServerReload) {
                 event.preventDefault();

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const featureLabels: Record<SubscriptionFeature, string> = {
   pos: "Point of sale",
-  inventory: "Products and inventory",
+  inventory: "Items and inventory",
   customers: "Customers",
   suppliers: "Suppliers",
   purchasing: "Purchasing",

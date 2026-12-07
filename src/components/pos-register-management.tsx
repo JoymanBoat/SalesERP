@@ -13,9 +13,7 @@ const initialState = { status: "idle" as const, message: "" };
 function RegisterStatusForm({ registerId, active }: { registerId: string; active: boolean }) {
   const [state, action, pending] = useActionState(setPosRegisterActive, initialState);
   return (
-    <form action={action} className="team-remove-form" onSubmit={(event) => {
-      if (active && !window.confirm("Deactivate this POS register? It cannot be used for new shifts or sales.")) event.preventDefault();
-    }}>
+    <form action={action} className="team-remove-form" data-confirm-message={active ? "Deactivate this POS register? It cannot be used for new shifts or sales." : undefined}>
       <input type="hidden" name="registerId" value={registerId} />
       <input type="hidden" name="active" value={String(!active)} />
       <button className="button-quiet" type="submit" disabled={pending}>{pending ? "Saving..." : active ? "Deactivate" : "Reactivate"}</button>

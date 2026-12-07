@@ -3,7 +3,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const password = "e2e-secure-password-1";
 const run = `${Date.now()}`;
@@ -44,6 +45,7 @@ async function registerBusiness(page: Page, label: string) {
 async function adminPage(browser: Browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
+  page.on("dialog", async (dialog) => { await dialog.accept(); });
   await signIn(page, adminEmail);
   return { context, page };
 }

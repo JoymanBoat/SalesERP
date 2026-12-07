@@ -20,9 +20,9 @@ export function ProductImportForm() {
         CSV file
         <input name="file" type="file" accept=".csv,text/csv" required />
       </label>
-      <p className="form-intro">Up to 50 new products per file (1 MB max). Imports are all-or-nothing; duplicate SKUs are rejected.</p>
+      <p className="form-intro">Up to 50 new items per file (1 MB max). Imports are all-or-nothing; duplicate SKUs are rejected.</p>
       {state.message && <p className={state.status === "error" ? "form-error" : "form-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
-      <button className="button-quiet" type="submit" disabled={pending}>{pending ? "Importing products..." : "Import CSV"}</button>
+      <button className="button-primary" type="submit" disabled={pending}>{pending ? "Importing items..." : "Import CSV"}</button>
     </form>
   );
 }

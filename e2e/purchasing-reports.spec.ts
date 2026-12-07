@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const password = "e2e-secure-password-1";
 
@@ -75,7 +76,6 @@ test("owner orders from a supplier, receives stock, cancels an order, then sees 
   await page.getByLabel("Purchase order product").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Create purchase order" }).click();
   await expect(page.locator(".form-success")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancel purchase order" }).first().click();
   await expect(page.locator(".purchase-order-card").first()).toContainText(/cancelled/i);
 

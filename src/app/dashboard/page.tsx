@@ -56,7 +56,7 @@ export default async function DashboardPage({
         COUNT(*) OVER()::bigint AS "total"
       FROM "InventoryLevel" AS level
       INNER JOIN "ProductVariant" AS variant ON variant."id" = level."variantId"
-      INNER JOIN "Product" AS product ON product."id" = variant."productId"
+      INNER JOIN "Item" AS product ON product."id" = variant."productId"
       WHERE level."organizationId" = ${organizationId}
         AND level."storeId" = ${store.id}
         AND product."archivedAt" IS NULL
@@ -128,7 +128,7 @@ export default async function DashboardPage({
             <article className="metric-card"><p>Cash refunded</p><strong>{formatGhanaCedis(refundedSales.toString())}</strong><span>Refunds on sales from this period</span></article>
             <article className="metric-card"><p>Orders</p><strong>{orderCount?.toLocaleString("en-GH")}</strong><span>Created in the last 30 days</span></article>
           </>}
-          {hasInventory && <article className="metric-card"><p>Active products</p><strong>{productCount?.toLocaleString("en-GH")}</strong><span>Across your business</span></article>}
+          {hasInventory && <article className="metric-card"><p>Active items</p><strong>{productCount?.toLocaleString("en-GH")}</strong><span>Across your business</span></article>}
           {hasCustomers && <article className="metric-card"><p>Customers</p><strong>{customerCount?.toLocaleString("en-GH")}</strong><span>Customer records</span></article>}
         </section>
         {hasPurchasing && invoiceReminderSummary && (invoiceReminderSummary.overdueCount > 0 || invoiceReminderSummary.dueSoonCount > 0 || invoiceReminderSummary.noDueDateCount > 0) && (
@@ -177,7 +177,7 @@ export default async function DashboardPage({
           <section className="data-panel dashboard-stock-panel" aria-labelledby="dashboard-stock-heading">
             <div className="panel-title-row">
               <div><h2 id="dashboard-stock-heading">Restock attention</h2><p>Lowest stock levels in {store.name}, compared with each item’s reorder point.</p></div>
-              <Link className="report-export-link" href="/inventory">View inventory</Link>
+              <Link className="button-primary dashboard-inline-action" href="/inventory">View inventory</Link>
             </div>
             <ul className="dashboard-stock-list">
               {lowStockRows.map((item) => (
@@ -199,8 +199,8 @@ export default async function DashboardPage({
         )}
         <div className="quick-links">
           {hasPos && <a className="button-primary quick-link" href="/pos">Open point of sale <span aria-hidden="true">→</span></a>}
-          {hasInventory && <a className="button-primary quick-link" href="/products">Manage products <span aria-hidden="true">→</span></a>}
-          {hasInventory && <a className="button-quiet quick-link" href="/inventory">View inventory <span aria-hidden="true">→</span></a>}
+          {hasInventory && <a className="button-primary quick-link" href="/products">Manage Items <span aria-hidden="true">→</span></a>}
+          {hasInventory && <a className="button-primary quick-link" href="/inventory">View inventory <span aria-hidden="true">→</span></a>}
         </div>
         <footer className="workspace-footer">
           <span>{organization.name}</span>

@@ -51,6 +51,14 @@ export default async function SettingsPage() {
             <span className="settings-card-link">Manage categories <ArrowRight size={16} aria-hidden="true" /></span>
           </Link>
         )}
+        {membership.role === MembershipRole.OWNER && (
+          <Link className="settings-card" href="/settings/packaging">
+            <span className="settings-card-icon"><Tags size={22} aria-hidden="true" /></span>
+            <h2>Packaging and unit types</h2>
+            <p>Manage package and base unit choices for products.</p>
+            <span className="settings-card-link">Manage types <ArrowRight size={16} aria-hidden="true" /></span>
+          </Link>
+        )}
       </div>
       <footer className="workspace-footer"><span>{organization.name}</span><span>{store.name} · {organization.currency}</span></footer>
     </WorkspaceShell>

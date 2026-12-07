@@ -319,11 +319,7 @@ export function PurchaseOrderCard({
         <form
           action={cancelAction}
           className="purchase-cancel-form"
-          onSubmit={(event) => {
-            if (!window.confirm(`Cancel purchase order #${order.number}? This cannot be undone.`)) {
-              event.preventDefault();
-            }
-          }}
+          data-confirm-message={`Cancel purchase order #${order.number}? This cannot be undone.`}
         >
           <input type="hidden" name="purchaseOrderId" value={order.id} />
           {cancelState.message && <p className={cancelState.status === "error" ? "form-error" : "form-success"} role={cancelState.status === "error" ? "alert" : "status"}>{cancelState.message}</p>}

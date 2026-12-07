@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { setProductArchived, updateProduct } from "@/app/products/actions";
 import { ProductPackagingFields } from "@/components/product-packaging-fields";
 import { formatPackageDisplay } from "@/lib/packaging";
+import type { PackagingTypeChoices } from "@/lib/packaging-types";
 import { TAX_TREATMENTS, TAX_TREATMENT_LABELS, type TaxTreatmentValue } from "@/lib/tax";
 
 const idleState = { status: "idle" as const, message: "" };
@@ -16,6 +17,7 @@ export function ProductRow({
   showArchived,
   variantsManager,
   categories,
+  packagingChoices,
 }: {
   product: {
     id: string;
@@ -41,6 +43,7 @@ export function ProductRow({
   showArchived: boolean;
   variantsManager: ReactNode;
   categories: Array<{ id: string; name: string }>;
+  packagingChoices: PackagingTypeChoices;
 }) {
   const [updateState, updateAction, updatePending] = useActionState(updateProduct, idleState);
   const [statusState, statusAction, statusPending] = useActionState(setProductArchived, idleState);
@@ -62,15 +65,15 @@ export function ProductRow({
         {variant?.barcode && <small className="table-secondary">Barcode · {variant.barcode}</small>}
         {canManage && !showArchived && variant && (
           <details className="product-edit">
-            <summary>Edit product</summary>
+            <summary>Edit item</summary>
             <form action={updateAction} className="product-edit-form">
               <input type="hidden" name="productId" value={product.id} />
-              <label>Product name<input name="name" required minLength={2} maxLength={120} defaultValue={product.name} /></label>
+              <label>Item name<input name="name" required minLength={2} maxLength={120} defaultValue={product.name} /></label>
               <label>SKU<input name="sku" required minLength={2} maxLength={64} defaultValue={variant.sku} /></label>
               <label>Barcode<input name="barcode" maxLength={64} defaultValue={variant.barcode ?? ""} /></label>
               <label>Category<select name="category" defaultValue={product.category?.name ?? ""}><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
               <label>Selling price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required defaultValue={variant.unitPrice} /></label>
-              <ProductPackagingFields initial={{
+              <ProductPackagingFields choices={packagingChoices} initial={{
                 baseUnitName: variant.baseUnitName,
                 packageUnitName: variant.packageUnitName,
                 unitsPerPackage: variant.unitsPerPackage,
@@ -84,7 +87,7 @@ export function ProductRow({
                   {updateState.message}
                 </p>
               )}
-              <button className="button-quiet" type="submit" disabled={updatePending}>
+              <button className="button-primary" type="submit" disabled={updatePending}>
                 {updatePending ? "Saving..." : "Save changes"}
               </button>
             </form>

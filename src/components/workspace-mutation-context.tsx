@@ -2,6 +2,8 @@
 
 import { useEffect, type ReactNode } from "react";
 
+import { MutationConfirmation } from "@/components/mutation-confirmation";
+
 export function WorkspaceMutationContext({
   children,
   organizationId,
@@ -51,5 +53,5 @@ export function WorkspaceMutationContext({
     };
   }, []);
 
-  return <div data-workspace-organization-id={organizationId} style={{ display: "contents" }}>{children}</div>;
+  return <MutationConfirmation><div data-workspace-organization-id={organizationId} style={{ display: "contents" }}>{children}</div></MutationConfirmation>;
 }

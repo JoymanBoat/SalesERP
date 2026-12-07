@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { createProductVariant, createProductVariantBatch, deleteProductVariant, updateProductVariant } from "@/app/products/actions";
 import { ProductPackagingFields } from "@/components/product-packaging-fields";
 import { formatPackageDisplay } from "@/lib/packaging";
+import type { PackagingTypeChoices } from "@/lib/packaging-types";
 import { buildVariantCombinations, variantBatchOptionsSchema } from "@/lib/variant-batch";
 
 const initialState = { status: "idle" as const, message: "" };
@@ -27,7 +28,7 @@ type Variant = {
 
 type ProductOption = { id: string; name: string };
 
-function ProductVariantBatch({ productId, options }: { productId: string; options: ProductOption[] }) {
+function ProductVariantBatch({ productId, options, packagingChoices }: { productId: string; options: ProductOption[]; packagingChoices: PackagingTypeChoices }) {
   const [state, action, pending] = useActionState(createProductVariantBatch, initialState);
   const [values, setValues] = useState<Record<string, string>>({});
   const selected = options.flatMap(({ id }) => {
@@ -56,7 +57,7 @@ function ProductVariantBatch({ productId, options }: { productId: string; option
           </label>
         ))}
         <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required /></label>
-        <ProductPackagingFields />
+        <ProductPackagingFields choices={packagingChoices} />
         <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" /></label>
         <label>Reorder point<input name="reorderPoint" type="number" min="0" max="1000000" step="1" defaultValue="5" required /></label>
       </div>
@@ -79,11 +80,13 @@ function ProductVariantEditor({
   variant,
   canDelete,
   options,
+  packagingChoices,
 }: {
   productId: string;
   variant: Variant;
   canDelete: boolean;
   options: ProductOption[];
+  packagingChoices: PackagingTypeChoices;
 }) {
   const [state, action, pending] = useActionState(updateProductVariant, initialState);
   const [deleteState, deleteAction, deleting] = useActionState(deleteProductVariant, initialState);
@@ -103,7 +106,7 @@ function ProductVariantEditor({
           <label>SKU<input name="sku" required minLength={2} maxLength={64} defaultValue={variant.sku} /></label>
           <label>Barcode<input name="barcode" maxLength={64} defaultValue={variant.barcode ?? ""} /></label>
           <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required defaultValue={variant.unitPrice} /></label>
-          <ProductPackagingFields initial={variant} />
+          <ProductPackagingFields initial={variant} choices={packagingChoices} />
           <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={variant.costPrice ?? ""} /></label>
           {options.map((option) => (
             <label key={option.id}>{option.name.replace(/^./, (letter) => letter.toLocaleUpperCase())}
@@ -118,12 +121,10 @@ function ProductVariantEditor({
         </div>
         <p className="product-variant-stock">Current stock: {formatPackageDisplay(variant, variant.inventoryLevels[0]?.quantity ?? 0)}</p>
         {state.message && <p className={state.status === "error" ? "inline-error" : "inline-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
-        <button className="button-quiet" type="submit" disabled={pending}>{pending ? "Saving..." : "Save variant"}</button>
+        <button className="button-primary" type="submit" disabled={pending}>{pending ? "Saving..." : "Save variant"}</button>
       </form>
       {canDelete ? (
-        <form action={deleteAction} className="product-status-form" onSubmit={(event) => {
-          if (!window.confirm(`Delete ${variant.name} (${variant.sku})? This is allowed only when it has zero stock and no inventory, sales, or purchasing history.`)) event.preventDefault();
-        }}>
+        <form action={deleteAction} className="product-status-form" data-confirm-message={`Delete ${variant.name} (${variant.sku})? This is allowed only when it has zero stock and no inventory, sales, or purchasing history.`}>
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="variantId" value={variant.id} />
           <button type="submit" className="product-status-button" disabled={deleting}>{deleting ? "Deleting..." : "Delete variant"}</button>
@@ -138,10 +139,12 @@ export function ProductVariantsManager({
   productId,
   variants,
   options,
+  packagingChoices,
 }: {
   productId: string;
   variants: Variant[];
   options: ProductOption[];
+  packagingChoices: PackagingTypeChoices;
 }) {
   const [state, action, pending] = useActionState(createProductVariant, initialState);
   const [optionValues, setOptionValues] = useState<Record<string, string>>({});
@@ -159,9 +162,9 @@ export function ProductVariantsManager({
       <summary>Manage variants ({variants.length})</summary>
       <div className="product-variants-content">
         {variants.map((variant) => (
-          <ProductVariantEditor key={variant.id} productId={productId} variant={variant} canDelete={variants.length > 1} options={options} />
+          <ProductVariantEditor key={variant.id} productId={productId} variant={variant} canDelete={variants.length > 1} options={options} packagingChoices={packagingChoices} />
         ))}
-        <ProductVariantBatch productId={productId} options={options} />
+        <ProductVariantBatch productId={productId} options={options} packagingChoices={packagingChoices} />
         <form action={action} className="product-variant-editor" ref={formRef}>
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="optionValues" value={JSON.stringify(options.map(({ id }) => ({ optionId: id, value: optionValues[id] ?? "" })))} />
@@ -171,7 +174,7 @@ export function ProductVariantsManager({
             <label>SKU<input name="sku" minLength={2} maxLength={64} placeholder="Leave blank to generate" /></label>
             <label>Barcode<input name="barcode" maxLength={64} /></label>
             <label>Price · GHS<input name="unitPrice" type="number" min="0.01" max="9999999999.99" step="0.01" required /></label>
-            <ProductPackagingFields />
+            <ProductPackagingFields choices={packagingChoices} />
             <label>Unit cost · GHS<input name="costPrice" type="number" min="0" max="9999999999.99" step="0.01" /></label>
             <label>Opening stock<input name="initialStock" type="number" min="0" max="1000000" step="1" defaultValue="0" required /></label>
             <label>Reorder point<input name="reorderPoint" type="number" min="0" max="1000000" step="1" defaultValue="5" required /></label>
@@ -187,7 +190,7 @@ export function ProductVariantsManager({
             ))}
           </div>
           {state.message && <p className={state.status === "error" ? "inline-error" : "inline-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
-          <button className="button-quiet" type="submit" disabled={pending}>{pending ? "Adding..." : "Add variant"}</button>
+          <button className="button-primary" type="submit" disabled={pending}>{pending ? "Adding..." : "Add variant"}</button>
         </form>
       </div>
     </details>

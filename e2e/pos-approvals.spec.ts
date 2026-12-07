@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import bcrypt from "bcryptjs";
 
 const databaseUrl = process.env.WAREHOUSE_TEST_DATABASE_URL;

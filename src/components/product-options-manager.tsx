@@ -17,7 +17,7 @@ export function ProductOptionsManager({ options }: { options: Array<{ id: string
   return (
     <section className="data-panel product-options-panel">
       <div className="panel-title-row">
-        <div><h2>Reusable variant options</h2><p>Create attributes once, then use them on variants across your catalog.</p></div>
+        <div><h2>Reusable item variant options</h2><p>Create attributes once, then reuse them on item variants across your catalog.</p></div>
         <span className="table-count">{options.length} options</span>
       </div>
       <div className="product-options-layout">

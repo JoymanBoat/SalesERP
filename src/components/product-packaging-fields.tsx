@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { PackagingTypeChoices } from "@/lib/packaging-types";
+
 type PackagingValues = {
   baseUnitName?: string;
   packageUnitName?: string | null;
@@ -12,8 +14,10 @@ type PackagingValues = {
 
 type TierInput = { minPackages: string; pricePerPackage: string };
 
-export function ProductPackagingFields({ initial }: { initial?: PackagingValues }) {
+export function ProductPackagingFields({ initial, choices }: { initial?: PackagingValues; choices: PackagingTypeChoices }) {
   const fieldRef = useRef<HTMLInputElement>(null);
+  const selectedUnit = initial?.baseUnitName ?? (choices.units.includes("unit") ? "unit" : choices.units[0] ?? "");
+  const selectedPackage = initial?.packageUnitName ?? "";
   const [tiers, setTiers] = useState<TierInput[]>(
     (initial?.pricingTiers ?? []).map((tier) => ({
       minPackages: String(tier.minPackages),
@@ -32,8 +36,16 @@ export function ProductPackagingFields({ initial }: { initial?: PackagingValues 
   return (
     <>
       <div className="form-grid">
-        <label>Base unit<input name="baseUnitName" required maxLength={40} defaultValue={initial?.baseUnitName ?? "unit"} placeholder="bottle, piece, sachet" /></label>
-        <label>Package unit <span className="optional-label">Optional</span><input name="packageUnitName" maxLength={40} defaultValue={initial?.packageUnitName ?? ""} placeholder="crate, carton, box, pack" /></label>
+        <label>Base unit<select name="baseUnitName" required defaultValue={selectedUnit}>
+          <option value="">Select a base unit</option>
+          {selectedUnit && !choices.units.includes(selectedUnit) && <option value={selectedUnit}>{selectedUnit} (current)</option>}
+          {choices.units.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select></label>
+        <label>Package unit <span className="optional-label">Optional</span><select name="packageUnitName" defaultValue={selectedPackage}>
+          <option value="">None</option>
+          {selectedPackage && !choices.packages.includes(selectedPackage) && <option value={selectedPackage}>{selectedPackage} (current)</option>}
+          {choices.packages.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select></label>
         <label>Units per package<input name="unitsPerPackage" type="number" min="1" max="1000000" step="1" defaultValue={initial?.unitsPerPackage ?? 1} required /></label>
         <label>Sell mode<select name="sellMode" defaultValue={initial?.sellMode ?? "UNIT_ONLY"}>
           <option value="UNIT_ONLY">Base units only</option>
@@ -77,7 +89,7 @@ export function ProductPackagingFields({ initial }: { initial?: PackagingValues 
             </button>
           </div>
         ))}
-        <button className="button-quiet" type="button" onClick={() => setTiers((current) => [...current, { minPackages: "", pricePerPackage: "" }])}>
+        <button className="button-primary package-tier-button" type="button" onClick={() => setTiers((current) => [...current, { minPackages: "", pricePerPackage: "" }])}>
           Add package price tier
         </button>
       </fieldset>

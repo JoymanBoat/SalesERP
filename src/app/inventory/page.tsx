@@ -8,6 +8,7 @@ import { InventoryDamageForm } from "@/components/inventory-damage-form";
 import { InventoryReorderPointForm } from "@/components/inventory-reorder-point-form";
 import { InventoryTransferForm } from "@/components/inventory-transfer-form";
 import { InventoryShipmentSettlementForm } from "@/components/inventory-shipment-settlement-form";
+import { MovementTypeFilter } from "@/components/movement-type-filter";
 import { StockRequestDecisionForm, StockRequestForm } from "@/components/stock-approval-forms";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { canManageCatalog, canManagePricing, canManageSuppliers } from "@/lib/permissions";
@@ -23,10 +24,10 @@ const movementPageSize = 20;
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string; movementQ?: string; movementPage?: string; shipmentPage?: string; approvalPage?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string; movementQ?: string; movementType?: string; movementPage?: string; shipmentPage?: string; approvalPage?: string }>;
 }) {
   const { session, membership, organization, store } = await getWorkspace({ allowWarehouseStaff: true, feature: "inventory", operation: "view" });
-  const { q = "", status: rawStatus, page: rawPage, movementQ = "", movementPage: rawMovementPage, shipmentPage: rawShipmentPage, approvalPage: rawApprovalPage } = await searchParams;
+  const { q = "", status: rawStatus, page: rawPage, movementQ = "", movementType: rawMovementType, movementPage: rawMovementPage, shipmentPage: rawShipmentPage, approvalPage: rawApprovalPage } = await searchParams;
   const canAdjust = canManageCatalog(membership.role);
   const canRequest = membership.role === MembershipRole.WAREHOUSE_STAFF && store.type === "WAREHOUSE";
   const canRequestDamage = membership.role === MembershipRole.INVENTORY_MANAGER;
@@ -36,9 +37,7 @@ export default async function InventoryPage({
   const query = q.trim().slice(0, 80);
   const status = rawStatus === "low" || rawStatus === "out" ? rawStatus : "all";
   const movementQuery = movementQ.trim().slice(0, 80);
-  const movementType = Object.values(InventoryMovementType).find(
-    (type) => type === movementQuery.toUpperCase().replaceAll(" ", "_"),
-  );
+  const movementType = Object.values(InventoryMovementType).find((type) => type === rawMovementType);
   const where: Prisma.InventoryLevelWhereInput = {
     organizationId: organization.id,
     storeId: store.id,
@@ -64,7 +63,7 @@ export default async function InventoryPage({
       SELECT level."id"
       FROM "InventoryLevel" AS level
       INNER JOIN "ProductVariant" AS variant ON variant."id" = level."variantId"
-      INNER JOIN "Product" AS product ON product."id" = variant."productId"
+      INNER JOIN "Item" AS product ON product."id" = variant."productId"
       LEFT JOIN "Category" AS category ON category."id" = product."categoryId"
       WHERE level."organizationId" = ${organization.id}
         AND level."storeId" = ${store.id}
@@ -86,16 +85,14 @@ export default async function InventoryPage({
   const movementWhere: Prisma.InventoryMovementWhereInput = {
     organizationId: organization.id,
     storeId: store.id,
-    ...(movementQuery
-      ? {
-          OR: [
-            { reason: { contains: movementQuery, mode: "insensitive" } },
-            { variant: { sku: { contains: movementQuery, mode: "insensitive" } } },
-            { variant: { product: { name: { contains: movementQuery, mode: "insensitive" } } } },
-            ...(movementType ? [{ type: movementType }] : []),
-          ],
-        }
-      : {}),
+    ...(movementType ? { type: movementType } : {}),
+    ...(movementQuery ? {
+      OR: [
+        { reason: { contains: movementQuery, mode: "insensitive" as const } },
+        { variant: { sku: { contains: movementQuery, mode: "insensitive" as const } } },
+        { variant: { product: { name: { contains: movementQuery, mode: "insensitive" as const } } } },
+      ],
+    } : {}),
   };
   const [levelCount, summaryRows, movementCount, receiptCount] = await Promise.all([
     prisma.inventoryLevel.count({ where }),
@@ -107,7 +104,7 @@ export default async function InventoryPage({
         COUNT(*) FILTER (WHERE "quantity" <= 0)::bigint AS "outOfStockCount"
       FROM "InventoryLevel" AS level
       INNER JOIN "ProductVariant" AS variant ON variant."id" = level."variantId"
-      INNER JOIN "Product" AS product ON product."id" = variant."productId"
+      INNER JOIN "Item" AS product ON product."id" = variant."productId"
       WHERE level."organizationId" = ${organization.id}
         AND level."storeId" = ${store.id}
         AND product."archivedAt" IS NULL
@@ -188,7 +185,8 @@ export default async function InventoryPage({
   const recentMovements = await prisma.inventoryMovement.findMany({
     where: movementWhere,
     include: {
-      variant: { include: { product: true } },
+      store: { select: { name: true } },
+      variant: { include: { product: true, inventoryLevels: { where: { storeId: store.id }, select: { quantity: true } } } },
       createdBy: { select: { name: true, email: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -247,6 +245,7 @@ export default async function InventoryPage({
     if (status !== "all") params.set("status", status);
     params.set("page", String(target));
     if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementType) params.set("movementType", movementType);
     if (movementPage > 1) params.set("movementPage", String(movementPage));
     return `/inventory?${params.toString()}`;
   };
@@ -256,6 +255,7 @@ export default async function InventoryPage({
     if (status !== "all") params.set("status", status);
     if (page > 1) params.set("page", String(page));
     if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementType) params.set("movementType", movementType);
     if (target > 1) params.set("movementPage", String(target));
     return `/inventory?${params.toString()}`;
   };
@@ -265,6 +265,7 @@ export default async function InventoryPage({
     if (status !== "all") params.set("status", status);
     if (page > 1) params.set("page", String(page));
     if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementType) params.set("movementType", movementType);
     if (movementPage > 1) params.set("movementPage", String(movementPage));
     if (target > 1) params.set("shipmentPage", String(target));
     return `/inventory${params.size ? `?${params.toString()}` : ""}`;
@@ -275,6 +276,7 @@ export default async function InventoryPage({
     if (status !== "all") params.set("status", status);
     if (page > 1) params.set("page", String(page));
     if (movementQuery) params.set("movementQ", movementQuery);
+    if (movementType) params.set("movementType", movementType);
     if (movementPage > 1) params.set("movementPage", String(movementPage));
     if (shipmentPage > 1) params.set("shipmentPage", String(shipmentPage));
     if (target > 1) params.set("approvalPage", String(target));
@@ -320,15 +322,15 @@ export default async function InventoryPage({
 
       <section className="data-panel inventory-table-panel">
         <div className="panel-title-row">
-          <div><h2>Stock by product</h2><p>Quantity changes are recorded with an audit trail.</p></div>
+          <div><h2>Stock by item</h2><p>Quantity changes are recorded with an audit trail.</p></div>
           <div className="inventory-table-actions">
             {membership.role !== MembershipRole.WAREHOUSE_STAFF && <a className="report-export-link" href={exportHref}>Export CSV</a>}
             <span className="table-count">{rangeStart}–{rangeEnd} of {levelCount.toLocaleString("en-GH")}</span>
           </div>
         </div>
         <form className="search-form inventory-search-form" method="get" role="search">
-          <label className="visually-hidden" htmlFor="inventory-search">Search products by name, SKU, barcode, or category</label>
-          <input id="inventory-search" name="q" type="search" defaultValue={query} placeholder="Search product, SKU, barcode, or category..." maxLength={80} />
+          <label className="visually-hidden" htmlFor="inventory-search">Search items by name, SKU, barcode, or category</label>
+          <input id="inventory-search" name="q" type="search" defaultValue={query} placeholder="Search item, SKU, barcode, or category..." maxLength={80} />
           <label className="visually-hidden" htmlFor="inventory-status">Filter by stock status</label>
           <select id="inventory-status" name="status" defaultValue={status}>
             <option value="all">All stock</option>
@@ -342,7 +344,7 @@ export default async function InventoryPage({
         </form>
         <div className="table-scroll">
           <table className="data-table operational-table">
-            <thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder point</th><th>To reorder point</th><th>Updated</th>{(canAdjust || canRequest) && <th>Stock actions</th>}</tr></thead>
+            <thead><tr><th>Item</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder point</th><th>To reorder point</th><th>Updated</th>{(canAdjust || canRequest) && <th>Stock actions</th>}</tr></thead>
             <tbody>
               {levels.map((level) => {
                 const lowStock = level.quantity <= level.reorderPoint;
@@ -392,7 +394,7 @@ export default async function InventoryPage({
                 ? `No stock items match the selected search and status${query ? ` for “${query}”` : ""}.`
                 : membership.role === MembershipRole.WAREHOUSE_STAFF
                   ? "No inventory tracked at this warehouse yet."
-                  : <>No inventory tracked yet. <Link href="/products">Add your first product</Link> to create its stock record.</>}</td></tr>}
+                  : <>No inventory tracked yet. <Link href="/products">Add your first item</Link> to create its stock record.</>}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -432,25 +434,41 @@ export default async function InventoryPage({
         </nav>}
       </section>}
 
-      <section className="data-panel movement-panel">
+      <section className="data-panel movement-panel" id="stock-movement-history">
         <div className="panel-title-row"><div><h2>Stock movement history</h2><p>Auditable receipts and adjustments across this store.</p></div><span className="table-count">{movementCount.toLocaleString("en-GH")} movements</span></div>
-        <form className="search-form" method="get" role="search">
-          <label className="visually-hidden" htmlFor="movement-search">Search movements by product, SKU, exact movement type, or reason</label>
-          <input id="movement-search" name="movementQ" type="search" defaultValue={movementQuery} placeholder="Search product, SKU, exact type, or reason..." maxLength={80} />
+        <form className="search-form movement-filter-form" method="get" role="search">
+          <MovementTypeFilter value={movementType} types={Object.values(InventoryMovementType)} />
+          <label className="visually-hidden" htmlFor="movement-search">Search movements by item, SKU, exact movement type, or reason</label>
+          <input id="movement-search" name="movementQ" type="search" defaultValue={movementQuery} placeholder="All items" maxLength={80} />
+          <span className="movement-location-filter">Location: <strong>{store.name}</strong></span>
           {query && <input type="hidden" name="q" value={query} />}
           {status !== "all" && <input type="hidden" name="status" value={status} />}
           {page > 1 && <input type="hidden" name="page" value={page} />}
           <button className="button-quiet" type="submit">Search</button>
-          {movementQuery && <Link className="clear-search" href={movementClearHref}>Clear</Link>}
+          {(movementQuery || movementType) && <Link className="clear-search" href={movementClearHref}>Clear</Link>}
         </form>
-        <div className="movement-list">
-          {recentMovements.map((movement) => (
-            <article className="movement-item" key={movement.id}>
-              <span className={`movement-sign${movement.quantityDelta < 0 ? " negative" : ""}`}>{movement.quantityDelta > 0 ? "+" : ""}{movement.quantityDelta}</span>
-              <div><strong>{movement.variant.product.name}</strong><span>{movement.variant.sku} · {movement.reason ?? movement.type.replaceAll("_", " ")}</span></div>
-              <span className="movement-actor">{movement.createdBy?.name ?? movement.createdBy?.email ?? "System"}<small>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: organization.timezone }).format(movement.createdAt)}</small></span>
-            </article>
-          ))}
+        <div className="table-scroll movement-table-scroll">
+          <table className="data-table movement-table">
+            <thead><tr><th>Date</th><th>Item</th><th>Type</th><th>Location</th><th>Reference</th><th>In</th><th>Out</th><th>Balance</th><th>Value</th><th>By</th></tr></thead>
+            <tbody>
+          {recentMovements.map((movement) => {
+            const balance = movement.variant.inventoryLevels[0]?.quantity ?? 0;
+            const value = Math.abs(movement.quantityDelta) * Number(movement.variant.costPrice ?? 0);
+            return <tr key={movement.id}>
+              <td>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeZone: organization.timezone }).format(movement.createdAt)}</td>
+              <td><strong>{movement.variant.product.name}</strong><small className="table-secondary">{movement.variant.sku}</small></td>
+              <td><span className="movement-type-badge">{movement.type.replaceAll("_", " ")}</span></td>
+              <td>{movement.store.name}</td>
+              <td>{movement.reference ?? movement.reason ?? "—"}</td>
+              <td className="movement-in">{movement.quantityDelta > 0 ? `+${movement.quantityDelta}` : "—"}</td>
+              <td className="movement-out">{movement.quantityDelta < 0 ? movement.quantityDelta : "—"}</td>
+              <td>{balance.toLocaleString("en-GH")}</td>
+              <td>{value > 0 ? `GHS ${value.toLocaleString("en-GH", { minimumFractionDigits: 2 })}` : "—"}</td>
+              <td>{movement.createdBy?.name ?? movement.createdBy?.email ?? "System"}</td>
+            </tr>;
+          })}
+            </tbody>
+          </table>
           {recentMovements.length === 0 && <p className="movement-empty">{movementQuery ? `No stock movements match “${movementQuery}”.` : "Stock receipts and adjustments will appear here as they are recorded."}</p>}
         </div>
         {movementCount > 0 && (

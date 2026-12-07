@@ -7,7 +7,7 @@ This manual covers day-to-day operations, business administration, and technical
 1. [Getting started](#1-getting-started)
 2. [Navigating and access roles](#2-navigating-and-access-roles)
 3. [Stores, registers and team](#3-stores-registers-and-team)
-4. [Products and stock](#4-products-and-stock)
+4. [Items and stock](#4-items-and-stock)
 5. [Customers and suppliers](#5-customers-and-suppliers)
 6. [Purchasing](#6-purchasing)
 7. [Selling at the point of sale](#7-selling-at-the-point-of-sale)
@@ -28,12 +28,11 @@ This manual covers day-to-day operations, business administration, and technical
 ### Open the application
 
 - For the current hosted business, open [apps.omniposafrica.com](https://apps.omniposafrica.com) over HTTPS. Sign in with your own account.
-- On the computer hosting the application, open `http://localhost:3000` if it is running on the default port.
-- On a phone or another computer on the same local network, use `http://<laptop-ip-address>:3000`. For example, if the laptop's current Wi-Fi address is `192.168.0.100`, open `http://192.168.0.100:3000`. The address can change, so check the laptop's current Wi-Fi IPv4 address if it stops working.
-- `localhost` on a phone refers to the phone itself, not the laptop. Both devices must be able to reach each other, and the laptop's firewall must allow the connection. Ask the person managing the laptop for help.
-- For development testing, the administrator must set `AUTH_URL` in the laptop's `.env` to that same network address and restart the development server. If the laptop's IP changes, update the setting and restart again.
+- Open the hosted application at [apps.omniposafrica.com](https://apps.omniposafrica.com) over HTTPS.
+- On a phone or another computer, use the same hosted address. Do not substitute a local development address.
+- Both devices need an internet connection. If access fails, check the device connection, browser permissions and the application status with the administrator.
 
-The local HTTP connection is **not encrypted**. Use it only for isolated testing on a trusted network with test data and test passwords. For real business data or internet access, an administrator must configure HTTPS, secure hosting, access controls and backups. Do not expose the development or local test server directly to the internet.
+The hosted application uses HTTPS. Protect your account, use a unique password and do not share sign-in details. Administrators should maintain secure hosting, access controls and backups.
 
 ### Create a business account
 
@@ -65,7 +64,7 @@ The request confirmation is deliberately the same whether an account exists or n
 
 ## 2. Navigating and access roles
 
-The workspace navigation includes **Overview**, **Products**, **Inventory**, **Customers**, **Suppliers**, **Purchasing**, **Point of sale**, **Register shifts**, **Reports** and **Notifications**. **Expenses** appears for owners, managers and accountants. Other management pages appear when your role permits them. On a phone, open **Menu** to access the navigation.
+The workspace navigation includes **Overview**, **Items**, **Inventory**, **Customers**, **Suppliers**, **Purchasing**, **Point of sale**, **Register shifts**, **Reports**, **Notifications** and **Help**. **Expenses** appears for owners, managers and accountants. Other management pages appear when your role permits them. On a phone, open **Menu** to access the navigation.
 
 Select your working store and POS register using the sidebar selectors when you have more than one available. Check both selections before recording stock, purchases, sales or reports: many records are scoped to the selected store, and POS activity is scoped to the selected register and its open shift.
 
@@ -127,6 +126,9 @@ An unused variant can be deleted only if it has no stock, reservations or releva
 
 Open **Inventory** and confirm the selected store. Search by product, SKU, barcode or category; use the low-stock and out-of-stock filters when required.
 
+![Inventory stock movement guide](/help/guide-inventory.svg)
+*Figure 1. Use the movement filters to review receipts, sales and adjustments.*
+
 Authorized inventory staff can:
 
 - Record stock adjustments with a reason.
@@ -171,6 +173,9 @@ Search and filters help locate open, overdue and follow-up-due orders and invoic
 ### Create and complete a sale
 
 1. On **Point of sale**, search for a product by name, SKU or barcode and select it. A keyboard-wedge scanner can enter a uniquely matching barcode in the search field and press Enter.
+
+![Point of sale usage guide](/help/guide-pos.svg)
+*Figure 2. Add items to the current sale, review the total and complete checkout.*
 2. Adjust quantities or remove items. For tracked products, check the available quantity. Optionally select a customer and enter a sale note.
 3. If applicable, enter a valid promotion code, authorized manual discount, or customer loyalty points. These discount options cannot be combined. If a gift card is being used, enter its full code.
 4. Review the subtotal, discount, tax and total. Select **Save as held cart**. The server validates the cart and reserves tracked stock. Saving also applies the entered gift card up to the amount available.
@@ -280,7 +285,7 @@ The owner can open **Audit history** to search and filter recorded actions, insp
 
 | Symptom | What to check |
 |---|---|
-| Phone cannot open the app | Use the laptop's current Wi-Fi IP, not `localhost`; check the port, same-network connectivity, app availability and firewall. |
+| Phone cannot open the app | Open https://apps.omniposafrica.com; check the internet connection, browser permissions and application availability. |
 | Registration form reports an error | Read the displayed message, check required fields and password length, and retry. If it says the email already exists, try signing in or ask an administrator for help. |
 | After registration I see the sign-in page | This is expected after a successful registration. Look for the account-ready message and sign in. |
 | Registration or login opens the dashboard | The browser may already have an active workspace session. Sign out before using another account. |

@@ -89,7 +89,7 @@ async function getLowStockDrafts(store: StoreContext, businessDate: string) {
       level."reorderPoint"
     FROM "InventoryLevel" AS level
     INNER JOIN "ProductVariant" AS variant ON variant."id" = level."variantId"
-    INNER JOIN "Product" AS product ON product."id" = variant."productId"
+    INNER JOIN "Item" AS product ON product."id" = variant."productId"
     WHERE level."organizationId" = ${store.organizationId}
       AND level."storeId" = ${store.id}
       AND variant."trackInventory" = true

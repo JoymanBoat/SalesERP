@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { saveExpenseCategory } from "@/app/settings/expense-categories/actions";
 
@@ -17,9 +17,13 @@ function CategoryForm({ category }: { category?: { id: string; name: string } })
 }
 
 export function ExpenseCategoryManagement({ categories }: { categories: { id: string; name: string }[] }) {
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   return <section className="data-panel store-directory-panel">
     <div className="panel-title-row"><div><h2>Expense categories</h2><p>Add or rename categories for your expenses. Renaming updates existing expenses.</p></div></div>
     <CategoryForm />
-    <div className="store-directory">{categories.map((category) => <article className="store-card" key={category.id}><CategoryForm category={category} /></article>)}</div>
+    <div className="settings-tile-grid">{categories.map((category) => <button className="settings-tile" key={category.id} type="button" onClick={() => setEditing(category)}><strong>{category.name}</strong><span>Click to edit</span></button>)}</div>
+    <dialog className="settings-edit-dialog" open={editing !== null} onCancel={() => setEditing(null)}>
+      {editing && <><div className="settings-dialog-header"><h2>Edit expense category</h2><button type="button" onClick={() => setEditing(null)} aria-label="Close">×</button></div><CategoryForm category={editing} /></>}
+    </dialog>
   </section>;
 }

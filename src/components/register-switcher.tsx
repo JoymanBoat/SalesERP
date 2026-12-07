@@ -12,7 +12,7 @@ export function RegisterSwitcher({
   if (registers.length <= 1 || !selectedRegisterId) return null;
 
   return (
-    <form action={switchActiveRegister} className="store-switcher-form">
+    <form action={switchActiveRegister} className="store-switcher-form" data-confirmation="skip">
       <label htmlFor="active-register">Active POS register</label>
       <select
         id="active-register"

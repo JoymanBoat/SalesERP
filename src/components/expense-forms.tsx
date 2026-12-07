@@ -39,7 +39,7 @@ export function ExpenseForm({ storeId, requestKey, today, categories, expense }:
     <label>Note (optional)<input name="note" maxLength={500} defaultValue={expense?.note ?? ""} /></label>
     <label>Receipt (optional; PNG, JPEG or PDF, up to 4 MB)<input name="receipt" type="file" accept="image/png,image/jpeg,application/pdf" /></label>
     {expense?.hasReceipt && <label><input type="checkbox" name="removeReceipt" /> Remove existing receipt</label>}
-    <button className="button-quiet" type="submit" disabled={pending || categories.length === 0}>{pending ? "Saving..." : expense ? "Save changes" : "Record expense"}</button>
+    <button className="button-primary" type="submit" disabled={pending || categories.length === 0}>{pending ? "Saving..." : expense ? "Save changes" : "Record expense"}</button>
     {state.message && <span className={state.status === "error" ? "inline-error" : "inline-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</span>}
   </form>;
 }
