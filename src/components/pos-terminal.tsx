@@ -598,6 +598,10 @@ export function PosTerminal({
               </>
             )}
             
+            {paymentMode !== "CASH" && (
+              <input type="hidden" name="cashReceived" value="0.00" />
+            )}
+            
             {paymentMode === "MOMO" && (
               <>
                 <label>
