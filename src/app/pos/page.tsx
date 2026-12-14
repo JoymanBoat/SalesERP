@@ -22,6 +22,24 @@ export default async function PosPage({
     where: { organizationId: organization.id, storeId: store.id, registerId: register?.id ?? "__no_register__", closedAt: null },
     select: { id: true },
   });
+  
+  // Ensure CASH payment mode exists for this organization
+  await prisma.paymentModeSetting.upsert({
+    where: {
+      organizationId_mode: {
+        organizationId: organization.id,
+        mode: "CASH",
+      },
+    },
+    update: {},
+    create: {
+      organizationId: organization.id,
+      mode: "CASH",
+      enabled: true,
+      displayOrder: 0,
+    },
+  });
+  
   const [variants, customers, drafts, selectedDraft, promotions, taxSchedule, paymentModes] = await Promise.all([
     prisma.productVariant.findMany({
       where: {

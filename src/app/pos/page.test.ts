@@ -11,7 +11,10 @@ vi.mock("@/lib/prisma", () => ({
     customer: { findMany: vi.fn().mockResolvedValue([]) },
     order: { findMany: vi.fn().mockResolvedValue([]) },
     promotion: { findMany: vi.fn().mockResolvedValue([]) },
-    paymentModeSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    paymentModeSetting: { 
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({ id: "pms-1", organizationId: "org-1", mode: "CASH", enabled: true }),
+    },
     taxRateSetting: { findMany: vi.fn().mockResolvedValue([
       { component: TaxComponent.VAT, rate: new Prisma.Decimal("15"), effectiveFrom: new Date("2020-01-01T00:00:00Z") },
     ]) },
