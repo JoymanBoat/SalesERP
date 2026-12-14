@@ -1,5 +1,5 @@
 import { MembershipRole } from "@prisma/client";
-import { ArrowRight, Building2, ReceiptText, Tags } from "lucide-react";
+import { ArrowRight, Building2, ReceiptText, Tags, CreditCard } from "lucide-react";
 import Link from "next/link";
 
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -37,6 +37,14 @@ export default async function SettingsPage() {
           <p>Manage VAT, NHIL, GETFund and additional tax types.</p>
           <span className="settings-card-link">Manage taxes <ArrowRight size={16} aria-hidden="true" /></span>
         </Link>}
+        {membership.role === MembershipRole.OWNER && (
+          <Link className="settings-card" href="/settings/payment-modes">
+            <span className="settings-card-icon"><CreditCard size={22} aria-hidden="true" /></span>
+            <h2>Payment Modes</h2>
+            <p>Configure payment methods available at the point of sale.</p>
+            <span className="settings-card-link">Manage payment modes <ArrowRight size={16} aria-hidden="true" /></span>
+          </Link>
+        )}
         <Link className="settings-card" href="/settings/expense-categories">
           <span className="settings-card-icon"><Tags size={22} aria-hidden="true" /></span>
           <h2>Expense categories</h2>

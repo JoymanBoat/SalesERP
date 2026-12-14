@@ -90,6 +90,7 @@ describe("organization employee access", () => {
       [MembershipRole.ACCOUNTANT]: [false, false, false, true, false, false, false, false],
       [MembershipRole.CUSTOMER_SUPPORT]: [false, true, false, false, false, false, false, false],
       [MembershipRole.WAREHOUSE_STAFF]: [false, false, false, false, false, false, false, false],
+      [MembershipRole.SALES_PERSON]: [false, true, false, false, false, false, true, false],
     };
 
     for (const role of Object.values(MembershipRole)) {

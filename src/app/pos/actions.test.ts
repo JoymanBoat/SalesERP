@@ -93,6 +93,8 @@ function checkoutForm(cashReceived = "30.00") {
   const formData = new FormData();
   formData.set("orderId", orderId);
   formData.set("cashReceived", cashReceived);
+  formData.set("paymentMode", "CASH");
+  formData.set("paymentDetails", "");
   return formData;
 }
 
@@ -354,7 +356,7 @@ describe("checkoutCash", () => {
     });
     expect(orderUpdate).toHaveBeenCalledWith({
       where: { id: orderId },
-      data: { status: OrderStatus.PAID, loyaltyPointsEarned: 0n },
+      data: { status: OrderStatus.PAID, loyaltyPointsEarned: 0n, paymentMode: "CASH" },
     });
     expect(auditCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({

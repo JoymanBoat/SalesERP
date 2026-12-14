@@ -819,6 +819,8 @@ export async function checkoutCash(
   const parsed = cashCheckoutSchema.safeParse({
     orderId: formData.get("orderId"),
     cashReceived: formData.get("cashReceived"),
+    paymentMode: formData.get("paymentMode"),
+    paymentDetails: formData.get("paymentDetails"),
   });
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the cash received." };
 
@@ -1088,19 +1090,24 @@ export async function checkoutCash(
           amount: cashDue.toString(),
           idempotencyKey: `cash-order:${order.id}`,
         });
-        const payment = await transaction.payment.create({
-          data: {
-            orderId: order.id,
-            method: settlement.method,
-            status: settlement.status,
-            amount: cashDue,
-            provider: settlement.provider,
-            providerRef: settlement.providerRef,
-            idempotencyKey: settlement.idempotencyKey,
-            cashReceived,
-            changeGiven: cashReceived.minus(cashDue),
-          },
-        });
+        const paymentData: Parameters<typeof transaction.payment.create>[0]["data"] = {
+          orderId: order.id,
+          method: settlement.method,
+          status: settlement.status,
+          amount: cashDue,
+          provider: settlement.provider,
+          providerRef: settlement.providerRef,
+          idempotencyKey: settlement.idempotencyKey,
+        };
+        
+        if (parsed.data.paymentMode === "CASH") {
+          paymentData.cashReceived = cashReceived;
+          paymentData.changeGiven = cashReceived.minus(cashDue);
+        } else if (parsed.data.paymentDetails) {
+          paymentData.details = parsed.data.paymentDetails;
+        }
+        
+        const payment = await transaction.payment.create({ data: paymentData });
         cashPaymentId = payment.id;
       }
       if (checkoutPromotion) {
@@ -1160,7 +1167,11 @@ export async function checkoutCash(
       }
       await transaction.order.update({
         where: { id: order.id },
-        data: { status: OrderStatus.PAID, loyaltyPointsEarned: BigInt(pointsEarned) },
+        data: { 
+          status: OrderStatus.PAID, 
+          loyaltyPointsEarned: BigInt(pointsEarned),
+          paymentMode: formData.get("paymentMode") as any,
+        },
       });
       await transaction.auditLog.create({
         data: {

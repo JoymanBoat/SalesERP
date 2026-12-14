@@ -15,6 +15,7 @@ const customerManagementRoles = new Set<MembershipRole>([
   MembershipRole.MANAGER,
   MembershipRole.CASHIER,
   MembershipRole.CUSTOMER_SUPPORT,
+  MembershipRole.SALES_PERSON,
 ]);
 
 export function canManageCustomers(role: MembershipRole) {
@@ -69,6 +70,7 @@ const registerOperationRoles = new Set<MembershipRole>([
   MembershipRole.OWNER,
   MembershipRole.MANAGER,
   MembershipRole.CASHIER,
+  MembershipRole.SALES_PERSON,
 ]);
 
 export function canOperateRegister(role: MembershipRole) {

@@ -65,6 +65,7 @@ export function PosTerminal({
   promotions,
   businessDate,
   initialDraft,
+  paymentModes,
   offlineCartScope,
 }: {
   products: PosProduct[];
@@ -75,6 +76,7 @@ export function PosTerminal({
   promotions: PosPromotion[];
   businessDate: string;
   initialDraft?: Draft;
+  paymentModes: string[];
   offlineCartScope: { organizationId: string; storeId: string; registerId: string; membershipId: string };
 }) {
   const [lines, setLines] = useState<CartLine[]>(initialDraft?.lines ?? []);
@@ -89,6 +91,9 @@ export function PosTerminal({
   const [giftCardId, setGiftCardId] = useState(initialDraft?.giftCardId ?? "");
   const [giftCardLastFour, setGiftCardLastFour] = useState(initialDraft?.giftCardLastFour ?? null);
   const [giftCardRedeemed, setGiftCardRedeemed] = useState(initialDraft?.giftCardRedeemed ?? "0.00");
+  const [paymentMode, setPaymentMode] = useState<string>(paymentModes[0] ?? "CASH");
+  const [cashReceived, setCashReceived] = useState<string>("0.00");
+  const [paymentDetails, setPaymentDetails] = useState<string>("");
   const [draftState, saveAction, saving] = useActionState(saveSaleDraft, initialState);
   const [checkoutState, checkoutAction, checkingOut] = useActionState(checkoutCash, initialState);
   const [filter, setFilter] = useState("");
@@ -315,6 +320,12 @@ export function PosTerminal({
     }
   }
 
+  useEffect(() => {
+    if (effectiveOrderId && cashDue >= 0) {
+      setCashReceived(cashDue.toFixed(2));
+    }
+  }, [effectiveOrderId, cashDue]);
+
   return (
     <div className="pos-terminal">
       {isOnline === false && <p className="permission-note" role="status">{hasUnsyncedLocalCart ? "Offline: unsynced cart changes are saved on this device. Server-held stock and checkout are unavailable; reconnect and sync before taking payment." : "Offline: server-held stock and checkout are unavailable. Reconnect before saving or completing a sale."}</p>}
@@ -530,18 +541,248 @@ export function PosTerminal({
                     ? "Reload the latest server cart before checkout."
                     : "Sync local cart changes to the server-held cart before checkout.");
               }
+              const change = Number(cashReceived) - cashDue;
+              if (paymentMode === "CASH" && change < 0) {
+                event.preventDefault();
+                alert("Amount received must be at least equal to the total due.");
+              }
             }}
           >
             <input type="hidden" name="orderId" value={effectiveOrderId} />
-            <label>Cash received ({currency})<input key={cashDue.toFixed(2)} name="cashReceived" type="number" min={cashDue.toFixed(2)} step="0.01" defaultValue={cashDue.toFixed(2)} required /></label>
-            {Number(giftCardRedeemed) > 0 && <p className="gift-card-pos-cash-due">Gift card applied: {currency} {Number(giftCardRedeemed).toFixed(2)} · Cash remaining: {currency} {cashDue.toFixed(2)}</p>}
+            <input type="hidden" name="paymentMode" value={paymentMode} />
+            
+            {paymentModes.length > 1 && (
+              <label>
+                Payment Mode
+                <select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); setPaymentDetails(""); }}>
+                  {paymentModes.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {mode === "CASH" ? "Cash" : mode === "MOMO" ? "Mobile Money (MoMo)" : mode === "CHEQUE" ? "Cheque" : "Bank Transfer/Deposit"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            
+            {paymentMode === "CASH" && (
+              <>
+                <label>
+                  Amount Received ({currency})
+                  <input
+                    name="cashReceived"
+                    type="number"
+                    min={cashDue.toFixed(2)}
+                    step="0.01"
+                    value={cashReceived}
+                    onChange={(e) => setCashReceived(e.target.value)}
+                    required
+                  />
+                </label>
+                
+                {Number(cashReceived) >= 0 && (
+                  <div className="pos-cash-calculation">
+                    <dl>
+                      <div><dt>Total Due</dt><dd>{formatGhanaCedis(cashDue.toFixed(2))}</dd></div>
+                      <div><dt>Amount Received</dt><dd>{formatGhanaCedis(Number(cashReceived).toFixed(2))}</dd></div>
+                      <div className="pos-change-row">
+                        <dt>Change</dt>
+                        <dd className={Number(cashReceived) >= cashDue ? "positive" : "negative"}>
+                          {Number(cashReceived) >= cashDue 
+                            ? formatGhanaCedis((Number(cashReceived) - cashDue).toFixed(2))
+                            : `−${formatGhanaCedis((cashDue - Number(cashReceived)).toFixed(2))}`}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+              </>
+            )}
+            
+            {paymentMode === "MOMO" && (
+              <>
+                <label>
+                  Mobile Money Number
+                  <input
+                    name="paymentDetails"
+                    type="text"
+                    placeholder="e.g., 0244123456"
+                    value={paymentDetails}
+                    onChange={(e) => setPaymentDetails(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Sender Name
+                  <input
+                    type="text"
+                    placeholder="Name of payer"
+                    value={paymentDetails.includes("|") ? paymentDetails.split("|")[1] : ""}
+                    onChange={(e) => {
+                      const number = paymentDetails.includes("|") ? paymentDetails.split("|")[0] : paymentDetails;
+                      setPaymentDetails(e.target.value ? `${number}|${e.target.value}` : number);
+                    }}
+                  />
+                </label>
+                <p className="payment-mode-info">
+                  Processing Mobile Money payment for {formatGhanaCedis(cashDue.toFixed(2))}
+                </p>
+              </>
+            )}
+            
+            {paymentMode === "CHEQUE" && (
+              <>
+                <label>
+                  Cheque Number
+                  <input
+                    name="paymentDetails"
+                    type="text"
+                    placeholder="e.g., CHQ123456"
+                    value={paymentDetails}
+                    onChange={(e) => setPaymentDetails(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Bank
+                  <input
+                    type="text"
+                    placeholder="e.g., GCB Bank"
+                    value={paymentDetails.includes("|") ? paymentDetails.split("|")[1] : ""}
+                    onChange={(e) => {
+                      const cheque = paymentDetails.includes("|") ? paymentDetails.split("|")[0] : paymentDetails;
+                      setPaymentDetails(e.target.value ? `${cheque}|${e.target.value}` : cheque);
+                    }}
+                  />
+                </label>
+                <p className="payment-mode-info">
+                  Processing Cheque payment for {formatGhanaCedis(cashDue.toFixed(2))}
+                </p>
+              </>
+            )}
+            
+            {paymentMode === "BANK_TRANSFER" && (
+              <>
+                <label>
+                  Transaction Reference
+                  <input
+                    name="paymentDetails"
+                    type="text"
+                    placeholder="e.g., TRF-20261214-001"
+                    value={paymentDetails}
+                    onChange={(e) => setPaymentDetails(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Bank Account
+                  <input
+                    type="text"
+                    placeholder="e.g., GCB Bank / 1234567890"
+                    value={paymentDetails.includes("|") ? paymentDetails.split("|")[1] : ""}
+                    onChange={(e) => {
+                      const ref = paymentDetails.includes("|") ? paymentDetails.split("|")[0] : paymentDetails;
+                      setPaymentDetails(e.target.value ? `${ref}|${e.target.value}` : ref);
+                    }}
+                  />
+                </label>
+                <p className="payment-mode-info">
+                  Processing Bank Transfer payment for {formatGhanaCedis(cashDue.toFixed(2))}
+                </p>
+              </>
+            )}
+
+            {Number(giftCardRedeemed) > 0 && <p className="gift-card-pos-cash-due">Gift card applied: {currency} {Number(giftCardRedeemed).toFixed(2)} · Remaining: {currency} {cashDue.toFixed(2)}</p>}
             {checkoutState.message && <p className={checkoutState.status === "error" ? "form-error" : "form-success"} role={checkoutState.status === "error" ? "alert" : "status"}>{checkoutState.message}</p>}
             {checkoutState.receiptHref
               ? <Link className="button-primary" href={checkoutState.receiptHref}>Open sale receipt</Link>
-              : <button className="button-primary" type="submit" disabled={checkingOut || isOnline !== true || hasUnsyncedLocalCart || localCartConflict || needsServerReload}>{checkingOut ? "Completing sale..." : "Complete sale"}</button>}
+              : <button 
+                  className="button-primary" 
+                  type="submit" 
+                  disabled={
+                    checkingOut || isOnline !== true || hasUnsyncedLocalCart || localCartConflict || needsServerReload ||
+                    (paymentMode === "CASH" && Number(cashReceived) < cashDue) ||
+                    (paymentMode !== "CASH" && !paymentDetails.split("|")[0])
+                  }
+                >
+                  {checkingOut ? "Completing sale..." : "Complete sale"}
+                </button>}
           </form>
         )}
       </section>
+
+      <style jsx>{`
+        .pos-checkout-form {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+          padding: 1rem;
+          border: 1px solid var(--border-color, #ddd);
+          border-radius: 6px;
+          background-color: var(--bg-color, #fafafa);
+        }
+
+        .pos-checkout-form label {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          font-weight: 500;
+        }
+
+        .pos-checkout-form select,
+        .pos-checkout-form input {
+          padding: 0.75rem;
+          border: 1px solid var(--border-color, #ddd);
+          border-radius: 4px;
+          font-size: 1rem;
+        }
+
+        .pos-cash-calculation {
+          padding: 1rem;
+          border: 1px solid var(--success-color, #4caf50);
+          border-radius: 4px;
+          background-color: var(--success-bg, #f1f8f4);
+        }
+
+        .pos-cash-calculation dl {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .pos-cash-calculation div {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .pos-change-row {
+          grid-column: 1 / -1;
+          font-weight: bold;
+          font-size: 1.1rem;
+          padding: 0.5rem;
+          border-top: 1px solid var(--border-color, #ddd);
+          margin-top: 0.5rem;
+          padding-top: 0.75rem;
+        }
+
+        .pos-change-row dd.positive {
+          color: var(--success-color, #4caf50);
+        }
+
+        .pos-change-row dd.negative {
+          color: var(--error-color, #f44336);
+        }
+
+        .payment-mode-info {
+          padding: 1rem;
+          border: 1px solid var(--info-color, #2196f3);
+          border-radius: 4px;
+          background-color: var(--info-bg, #e3f2fd);
+          color: var(--info-text, #1976d2);
+          margin: 0;
+        }
+      `}</style>
     </div>
   );
 }

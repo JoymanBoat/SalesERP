@@ -120,6 +120,8 @@ export const saleDraftSchema = z.object({
 export const cashCheckoutSchema = z.object({
   orderId: z.string().cuid(),
   cashReceived: moneyInput,
+  paymentMode: z.enum(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER"]).optional().default("CASH"),
+  paymentDetails: z.string().max(255).optional().default(""),
 });
 
 export const refundSchema = z.object({

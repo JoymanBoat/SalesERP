@@ -22,7 +22,7 @@ export default async function PosPage({
     where: { organizationId: organization.id, storeId: store.id, registerId: register?.id ?? "__no_register__", closedAt: null },
     select: { id: true },
   });
-  const [variants, customers, drafts, selectedDraft, promotions, taxSchedule] = await Promise.all([
+  const [variants, customers, drafts, selectedDraft, promotions, taxSchedule, paymentModes] = await Promise.all([
     prisma.productVariant.findMany({
       where: {
         organizationId: organization.id,
@@ -97,6 +97,11 @@ export default async function PosPage({
       },
     }),
     getTaxSchedule(prisma, organization.id),
+    prisma.paymentModeSetting.findMany({
+      where: { organizationId: organization.id, enabled: true },
+      orderBy: { displayOrder: "asc" },
+      select: { mode: true },
+    }),
   ]);
   const businessDate = businessDateInTimeZone(new Date(), organization.timezone);
   const taxRates = resolveTaxRatesAt(taxSchedule.history, businessDate);
@@ -186,6 +191,7 @@ export default async function PosPage({
           currency={organization.currency}
           canDiscount={canManagePricing(membership.role)}
           businessDate={businessDate}
+          paymentModes={paymentModes.map((m) => m.mode)}
           promotions={promotions
             .filter((promotion) => promotion.maxRedemptions === null || promotion.redemptionCount < promotion.maxRedemptions)
             .map((promotion) => ({

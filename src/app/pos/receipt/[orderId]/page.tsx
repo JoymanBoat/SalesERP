@@ -92,7 +92,7 @@ export default async function PosReceiptPage({
             <tbody>
               {order.items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.productName}<small>{item.sku}</small>{item.taxTreatment !== "STANDARD" && <small>Tax treatment: {TAX_TREATMENT_LABELS[item.taxTreatment]}</small>}</td>
+                  <td>{item.productName}<small>{item.sku}</small></td>
                   <td>
                     {item.packages === null || item.looseUnits === null
                       ? item.quantity
