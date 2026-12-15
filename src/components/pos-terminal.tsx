@@ -76,7 +76,7 @@ export function PosTerminal({
   promotions: PosPromotion[];
   businessDate: string;
   initialDraft?: Draft;
-  paymentModes: string[];
+  paymentModes: Array<{ mode: string; customName: string | null }>;
   offlineCartScope: { organizationId: string; storeId: string; registerId: string; membershipId: string };
 }) {
   const [lines, setLines] = useState<CartLine[]>(initialDraft?.lines ?? []);
@@ -91,7 +91,7 @@ export function PosTerminal({
   const [giftCardId, setGiftCardId] = useState(initialDraft?.giftCardId ?? "");
   const [giftCardLastFour, setGiftCardLastFour] = useState(initialDraft?.giftCardLastFour ?? null);
   const [giftCardRedeemed, setGiftCardRedeemed] = useState(initialDraft?.giftCardRedeemed ?? "0.00");
-  const [paymentMode, setPaymentMode] = useState<string>(paymentModes[0] ?? "CASH");
+  const [paymentMode, setPaymentMode] = useState<string>(paymentModes[0]?.mode ?? "CASH");
   const [cashReceived, setCashReceived] = useState<string>("0.00");
   const [paymentDetails, setPaymentDetails] = useState<string>("");
   const [draftState, saveAction, saving] = useActionState(saveSaleDraft, initialState);
@@ -132,6 +132,19 @@ export function PosTerminal({
   });
   const selectedPromotion = promotions.find(({ code }) => code === promotionCode.trim().toUpperCase());
   const selectedCustomer = customers.find(({ id }) => id === customerId);
+  
+  const getPaymentModeLabel = (mode: string, customName: string | null) => {
+    if (customName) return customName;
+    switch (mode) {
+      case "CASH": return "Cash";
+      case "MOMO": return "Mobile Money (MoMo)";
+      case "CHEQUE": return "Cheque";
+      case "BANK_TRANSFER": return "Bank Transfer/Deposit";
+      case "OTHER": return "Other";
+      default: return mode;
+    }
+  };
+  
   let baseTotals;
   let effectiveDiscount = discountTotal || "0";
   let totals;
@@ -555,9 +568,9 @@ export function PosTerminal({
               <label>
                 Payment Method
                 <select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); setPaymentDetails(""); }}>
-                  {paymentModes.map((mode) => (
-                    <option key={mode} value={mode}>
-                      {mode === "CASH" ? "Cash" : mode === "MOMO" ? "Mobile Money (MoMo)" : mode === "CHEQUE" ? "Cheque" : "Bank Transfer/Deposit"}
+                  {paymentModes.map((m) => (
+                    <option key={m.mode} value={m.mode}>
+                      {getPaymentModeLabel(m.mode, m.customName)}
                     </option>
                   ))}
                 </select>
@@ -695,6 +708,25 @@ export function PosTerminal({
                 </label>
                 <p className="payment-mode-info">
                   Processing Bank Transfer payment for {formatGhanaCedis(cashDue.toFixed(2))}
+                </p>
+              </>
+            )}
+
+            {paymentMode === "OTHER" && (
+              <>
+                <label>
+                  Payment Details
+                  <input
+                    name="paymentDetails"
+                    type="text"
+                    placeholder="Enter payment details"
+                    value={paymentDetails}
+                    onChange={(e) => setPaymentDetails(e.target.value)}
+                    required
+                  />
+                </label>
+                <p className="payment-mode-info">
+                  Processing {getPaymentModeLabel("OTHER", paymentModes.find((m) => m.mode === "OTHER")?.customName ?? null)} payment for {formatGhanaCedis(cashDue.toFixed(2))}
                 </p>
               </>
             )}

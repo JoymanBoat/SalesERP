@@ -18,12 +18,13 @@ export default async function PaymentModesPage() {
     orderBy: { displayOrder: "asc" },
   });
 
-  const allModes = ["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER"] as const;
+  const predefinedModes = ["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER", "OTHER"] as const;
   const modesMap = new Map(paymentModes.map((m) => [m.mode, m]));
-  const modesData = allModes.map((mode) => ({
+  const modesData = predefinedModes.map((mode) => ({
     mode,
+    customName: modesMap.get(mode)?.customName ?? null,
     enabled: modesMap.get(mode)?.enabled ?? mode === "CASH",
-    displayOrder: modesMap.get(mode)?.displayOrder ?? allModes.indexOf(mode),
+    displayOrder: modesMap.get(mode)?.displayOrder ?? predefinedModes.indexOf(mode),
   }));
 
   return (

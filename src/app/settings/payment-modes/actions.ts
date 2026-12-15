@@ -14,7 +14,8 @@ export type PaymentModeActionState = {
 
 const updatePaymentModesSchema = z.object({
   modes: z.array(z.object({
-    mode: z.enum(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER"]),
+    mode: z.enum(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER", "OTHER"]),
+    customName: z.string().max(50).nullable().optional(),
     enabled: z.boolean(),
     displayOrder: z.number().int().min(0),
   })),
@@ -44,6 +45,7 @@ export async function updatePaymentModes(_state: PaymentModeActionState, formDat
         await tx.paymentModeSetting.upsert({
           where: { organizationId_mode: { organizationId: organization.id, mode } },
           update: {
+            customName: modeConfig.customName ?? null,
             enabled: modeConfig.enabled,
             displayOrder: modeConfig.displayOrder,
             updatedAt: new Date(),
@@ -51,6 +53,7 @@ export async function updatePaymentModes(_state: PaymentModeActionState, formDat
           create: {
             organizationId: organization.id,
             mode,
+            customName: modeConfig.customName ?? null,
             enabled: modeConfig.enabled,
             displayOrder: modeConfig.displayOrder,
           },

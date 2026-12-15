@@ -5,6 +5,7 @@ import { updatePaymentModes, type PaymentModeActionState } from "./actions";
 
 type PaymentModeConfig = {
   mode: string;
+  customName: string | null;
   enabled: boolean;
   displayOrder: number;
 };
@@ -14,6 +15,7 @@ const PAYMENT_MODES = {
   MOMO: { label: "Mobile Money (MoMo)", description: "Mobile money transfers (e.g., MTN, Vodafone)" },
   CHEQUE: { label: "Cheque", description: "Payment by cheque" },
   BANK_TRANSFER: { label: "Bank Transfer/Deposit", description: "Direct bank transfers or deposits" },
+  OTHER: { label: "Other Payment Method", description: "Custom payment method" },
 };
 
 export default function PaymentModesForm({
@@ -33,12 +35,18 @@ export default function PaymentModesForm({
   const handleSubmit = (formData: FormData) => {
     const modesArray = modes.map((m) => ({
       mode: m.mode,
+      customName: m.mode === "OTHER" ? (formData.get(`customName-${m.mode}`) as string)?.trim() || null : null,
       enabled: (formData.get(`enabled-${m.mode}`) === "on"),
       displayOrder: parseInt(formData.get(`order-${m.mode}`) as string, 10) || 0,
     }));
 
     if (!modesArray.some((m) => m.enabled)) {
       alert("At least one payment method must be enabled.");
+      return;
+    }
+
+    if (modesArray.some((m) => m.enabled && m.mode === "OTHER" && !m.customName)) {
+      alert("Please enter a name for the custom payment method.");
       return;
     }
 
@@ -82,6 +90,21 @@ export default function PaymentModesForm({
                 disabled={isPending}
               />
             </div>
+
+            {mode.mode === "OTHER" && (
+              <div className="payment-mode-custom-name">
+                <label htmlFor={`customName-${mode.mode}`}>Custom Name:</label>
+                <input
+                  id={`customName-${mode.mode}`}
+                  type="text"
+                  name={`customName-${mode.mode}`}
+                  placeholder="e.g., Crypto Payment, Travel Card"
+                  defaultValue={mode.customName || ""}
+                  disabled={isPending}
+                  maxLength={50}
+                />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -120,6 +143,10 @@ export default function PaymentModesForm({
           border: 1px solid var(--border-color, #ddd);
           border-radius: 6px;
           background-color: var(--bg-color, #fafafa);
+        }
+
+        .payment-mode-item[data-custom] {
+          grid-template-columns: 1fr auto auto;
         }
 
         .payment-mode-header {
@@ -170,6 +197,24 @@ export default function PaymentModesForm({
           padding: 0.5rem;
           border: 1px solid var(--border-color, #ddd);
           border-radius: 4px;
+        }
+
+        .payment-mode-custom-name {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .payment-mode-custom-name label {
+          font-size: 0.875rem;
+          font-weight: 500;
+        }
+
+        .payment-mode-custom-name input {
+          padding: 0.5rem;
+          border: 1px solid var(--border-color, #ddd);
+          border-radius: 4px;
+          font-size: 0.875rem;
         }
       `}</style>
     </form>

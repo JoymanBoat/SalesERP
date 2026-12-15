@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { activateSubscription, recordSubscriptionPayment, voidSubscriptionPayment, type PaymentActionState } from "./actions";
+import { activateSubscription, assignSubscriptionManually, recordSubscriptionPayment, voidSubscriptionPayment, type PaymentActionState } from "./actions";
 
 const initialState: PaymentActionState = { status: "idle", message: "" };
 
@@ -90,6 +90,35 @@ export function PaidSubscriptionActivationForm({
         : "Activating requires a non-voided payment recorded for this business. Each payment can activate a plan only once. The plan applies immediately; its term starts now or extends from the current expiry."}</p>
       {state.message && <p className={state.status === "error" ? "form-error" : "form-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
       <button className="platform-save-button" type="submit" disabled={pending || payments.length === 0}>{pending ? "Activating..." : "Activate paid plan"}</button>
+    </form>
+  );
+}
+
+export function ManualSubscriptionAssignmentForm({
+  organizationId,
+  packages,
+}: {
+  organizationId: string;
+  packages: { id: string; name: string }[];
+}) {
+  const [state, action, pending] = useActionState(assignSubscriptionManually, initialState);
+  const [kind, setKind] = useState("TRIAL");
+  const [packageId, setPackageId] = useState("");
+  const [durationDays, setDurationDays] = useState("30");
+
+  return (
+    <form action={action} className="platform-package-form">
+      <input type="hidden" name="organizationId" value={organizationId} />
+      <div className="platform-package-fields platform-payment-fields">
+        <label>Subscription type<select name="kind" required value={kind} onChange={(event) => setKind(event.target.value)}><option value="TRIAL">Trial</option><option value="PAID">Paid</option></select></label>
+        {kind === "PAID" && (
+          <label>Package<select name="packageId" required value={packageId} onChange={(event) => setPackageId(event.target.value)} disabled={packages.length === 0}><option value="" disabled>Select package</option>{packages.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        )}
+        <label>Duration (days)<input name="durationDays" type="number" min="1" max="36500" required value={durationDays} onChange={(event) => setDurationDays(event.target.value)} /></label>
+      </div>
+      <p className="platform-package-hint">Assign a subscription manually with a custom duration. The subscription starts immediately and expires after the specified number of days.</p>
+      {state.message && <p className={state.status === "error" ? "form-error" : "form-success"} role={state.status === "error" ? "alert" : "status"}>{state.message}</p>}
+      <button className="platform-save-button" type="submit" disabled={pending || (kind === "PAID" && packages.length === 0)}>{pending ? "Assigning..." : "Assign subscription"}</button>
     </form>
   );
 }

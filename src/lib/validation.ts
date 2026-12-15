@@ -120,11 +120,14 @@ export const saleDraftSchema = z.object({
 export const cashCheckoutSchema = z.object({
   orderId: z.string().cuid(),
   cashReceived: moneyInput.optional().default("0.00"),
-  paymentMode: z.enum(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER"]).optional().default("CASH"),
-  paymentDetails: z.string().max(255).optional().default(""),
+  paymentMode: z.enum(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER", "OTHER"]).optional().default("CASH"),
+  paymentDetails: z.string().max(255).optional().nullable(),
 }).refine(
   (data) => data.paymentMode === "CASH" || data.cashReceived === "0.00",
   "Non-cash payments should not have cash received amount"
+).refine(
+  (data) => data.paymentMode === "CASH" || (data.paymentDetails && data.paymentDetails.trim().length > 0),
+  "Payment details are required for non-cash payments"
 );
 
 export const refundSchema = z.object({

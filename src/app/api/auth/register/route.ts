@@ -5,6 +5,7 @@ import { after, NextResponse } from "next/server";
 import { sendEmailVerification } from "@/lib/email-verification";
 import { prisma } from "@/lib/prisma";
 import { registrationSchema, slugify } from "@/lib/validation";
+import { trialExpiresAt } from "@/lib/subscription-policy";
 
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
@@ -55,6 +56,16 @@ export async function POST(request: Request) {
           code: "MAIN",
         },
       });
+
+      await transaction.organizationSubscription.create({
+        data: {
+          organizationId: organization.id,
+          kind: "TRIAL",
+          expiresAt: trialExpiresAt(new Date()),
+          packageId: null,
+        },
+      });
+
       return user;
     });
 

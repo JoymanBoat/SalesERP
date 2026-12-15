@@ -44,6 +44,7 @@ describe("POST /api/auth/register", () => {
   const membershipCreate = vi.fn();
   const storeCreate = vi.fn();
   const registerCreate = vi.fn();
+  const subscriptionCreate = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -54,12 +55,14 @@ describe("POST /api/auth/register", () => {
     membershipCreate.mockResolvedValue({});
     storeCreate.mockResolvedValue({ id: "store-1" });
     registerCreate.mockResolvedValue({});
+    subscriptionCreate.mockResolvedValue({});
     transaction.mockImplementation(async (callback) => callback({
       user: { create: userCreate },
       organization: { create: organizationCreate },
       organizationMembership: { create: membershipCreate },
       store: { create: storeCreate },
       posRegister: { create: registerCreate },
+      organizationSubscription: { create: subscriptionCreate },
     }));
   });
 
@@ -80,8 +83,14 @@ describe("POST /api/auth/register", () => {
     expect(hash).not.toHaveBeenCalled();
   });
 
-  it("creates the owner, Ghana organization, initial store, and main register atomically", async () => {
+  it("creates the owner, Ghana organization, initial store, main register, and 30-day trial subscription atomically", async () => {
+    vi.useFakeTimers();
+    const now = new Date("2026-01-15T10:30:00.000Z");
+    vi.setSystemTime(now);
+
     const response = await POST(validRequest());
+
+    vi.useRealTimers();
 
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({ success: true });
@@ -114,6 +123,14 @@ describe("POST /api/auth/register", () => {
         name: "Main register",
         code: "MAIN",
       }),
+    });
+    expect(subscriptionCreate).toHaveBeenCalledWith({
+      data: {
+        organizationId: "org-1",
+        kind: "TRIAL",
+        expiresAt: new Date("2026-02-14T10:30:00.000Z"),
+        packageId: null,
+      },
     });
     expect(sendVerification).not.toHaveBeenCalled();
     await afterTasks[0]();

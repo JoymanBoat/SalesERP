@@ -193,10 +193,101 @@ export async function activateSubscription(_previous: PaymentActionState, formDa
 
   revalidatePath(`/platform/businesses/${data.organizationId}/payments`);
   revalidatePath(`/platform/businesses/${data.organizationId}`);
+  revalidatePath(`/platform/businesses/${data.organizationId}`);
   return {
     status: "success",
     message: data.kind === "TRIAL"
       ? "The 30-day trial is active. It cannot be started again for this business."
       : "The paid subscription is active. Its period starts now or extends from the current expiry.",
   };
+}
+
+export async function assignSubscriptionManually(_previous: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
+  const session = await requirePlatformAdmin();
+  
+  const organizationId = formData.get("organizationId");
+  const kind = formData.get("kind");
+  const packageId = formData.get("packageId");
+  const durationDays = formData.get("durationDays");
+
+  if (!organizationId || typeof organizationId !== "string" || !organizationId.match(/^[a-z0-9]+$/i)) {
+    return { status: "error", message: "Invalid business ID." };
+  }
+
+  if (kind !== "TRIAL" && kind !== "PAID") {
+    return { status: "error", message: "Invalid subscription kind." };
+  }
+
+  const days = Number.parseInt(String(durationDays), 10);
+  if (!Number.isInteger(days) || days < 1 || days > 36500) {
+    return { status: "error", message: "Duration must be between 1 and 36500 days." };
+  }
+
+  if (kind === "PAID" && (!packageId || typeof packageId !== "string")) {
+    return { status: "error", message: "A package is required for paid subscriptions." };
+  }
+
+  try {
+    await prisma.$transaction(async (transaction) => {
+      await lockOrganization(transaction, organizationId);
+
+      const [organization, selectedPackage] = await Promise.all([
+        transaction.organization.findUnique({ where: { id: organizationId }, select: { id: true } }),
+        kind === "PAID"
+          ? transaction.subscriptionPackage.findUnique({ where: { id: packageId as string }, select: { name: true } })
+          : Promise.resolve(null),
+      ]);
+
+      if (!organization) throw new Error("ORGANIZATION_NOT_FOUND");
+      if (kind === "PAID" && !selectedPackage) throw new Error("PACKAGE_NOT_FOUND");
+
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      const finalPackageId = kind === "PAID" ? (packageId as string) : null;
+
+      await transaction.organizationSubscription.upsert({
+        where: { organizationId },
+        create: {
+          organizationId,
+          kind,
+          packageId: finalPackageId,
+          expiresAt,
+        },
+        update: {
+          kind,
+          packageId: finalPackageId,
+          expiresAt,
+        },
+      });
+
+      await transaction.platformAuditEvent.create({
+        data: {
+          actorId: session.user.id,
+          organizationId,
+          action: "subscription.assigned_manually",
+          details: {
+            kind,
+            packageId: finalPackageId,
+            packageName: kind === "PAID" ? selectedPackage?.name : null,
+            durationDays: days,
+            startsAt: now.toISOString(),
+            expiresAt: expiresAt.toISOString(),
+          },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "ORGANIZATION_NOT_FOUND") {
+      return { status: "error", message: "This business is no longer available." };
+    }
+    if (error instanceof Error && error.message === "PACKAGE_NOT_FOUND") {
+      return { status: "error", message: "The selected package is no longer available." };
+    }
+    console.error("Manual subscription assignment failed.", error);
+    return { status: "error", message: "The subscription could not be assigned. Please try again." };
+  }
+
+  revalidatePath(`/platform/businesses/${organizationId}/payments`);
+  revalidatePath(`/platform/businesses/${organizationId}`);
+  return { status: "success", message: "Subscription assigned successfully." };
 }

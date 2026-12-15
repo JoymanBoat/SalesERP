@@ -118,7 +118,7 @@ export default async function PosPage({
     prisma.paymentModeSetting.findMany({
       where: { organizationId: organization.id, enabled: true },
       orderBy: { displayOrder: "asc" },
-      select: { mode: true },
+      select: { mode: true, customName: true },
     }),
   ]);
   const businessDate = businessDateInTimeZone(new Date(), organization.timezone);
@@ -209,7 +209,7 @@ export default async function PosPage({
           currency={organization.currency}
           canDiscount={canManagePricing(membership.role)}
           businessDate={businessDate}
-          paymentModes={paymentModes.map((m) => m.mode)}
+          paymentModes={paymentModes}
           promotions={promotions
             .filter((promotion) => promotion.maxRedemptions === null || promotion.redemptionCount < promotion.maxRedemptions)
             .map((promotion) => ({

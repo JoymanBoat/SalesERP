@@ -351,4 +351,34 @@ describe.skipIf(!url)("Payment Modes Integration Tests", () => {
       expect.arrayContaining(["CASH", "MOMO", "CHEQUE", "BANK_TRANSFER"])
     );
   });
+
+  it("should support OTHER payment mode with custom name", async () => {
+    const formData = new FormData();
+    formData.set(
+      "modes",
+      JSON.stringify([
+        { mode: "CASH", enabled: true, displayOrder: 0 },
+        { mode: "OTHER", enabled: true, displayOrder: 1, customName: "Crypto Payment" },
+      ])
+    );
+
+    mocks.workspace.mockResolvedValueOnce({
+      organization: { id: organizationId },
+      membership: { userId: ownerId, role: MembershipRole.OWNER },
+    });
+
+    const result = await updatePaymentModes(previous, formData);
+
+    expect(result.status).toBe("success");
+
+    const otherMode = await prisma.paymentModeSetting.findUnique({
+      where: {
+        organizationId_mode: { organizationId, mode: "OTHER" },
+      },
+    });
+
+    expect(otherMode?.enabled).toBe(true);
+    expect(otherMode?.customName).toBe("Crypto Payment");
+    expect(otherMode?.displayOrder).toBe(1);
+  });
 });

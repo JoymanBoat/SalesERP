@@ -29,10 +29,174 @@ html.dark-mode .data-panel, html.dark-mode .form-panel, html.dark-mode .metric-c
 html.dark-mode input, html.dark-mode select, html.dark-mode textarea, html.dark-mode .search-form, html.dark-mode .report-period-form { border-color: var(--line); background: #1d2b23; color: var(--ink); }
 html.dark-mode .operational-table th, html.dark-mode .movement-table th, html.dark-mode .settings-table th, html.dark-mode .gift-card-list-panel th { background: #1b2b22; color: #b6c7ba; }
 html.dark-mode .operational-table td, html.dark-mode .movement-table td, html.dark-mode .settings-table td, html.dark-mode .gift-card-list-panel td { border-color: #26372d; color: #c0cec4; }
-html.dark-mode .panel-title-row, html.dark-mode .pos-product-panel .panel-title-row, html.dark-mode .pos-cart-panel .panel-title-row { background: #1a2a21; border-color: var(--line); }
-html.dark-mode .settings-tile, html.dark-mode .order-status-tile, html.dark-mode .customer-retention-metrics > div { background: #1b2b22; border-color: var(--line); }
+html.dark-mode .panel-title-row, html.dark-mode .pos-product-panel .panel-title-row, html.dark-mode .pos-cart-panel .panel-title-row { background: #1a2a21; border-color: var(--line); color: var(--ink); }
+html.dark-mode .settings-tile, html.dark-mode .order-status-tile, html.dark-mode .customer-retention-metrics > div { background: #1b2b22; border-color: var(--line); color: var(--ink); }
 html.dark-mode .button-quiet, html.dark-mode .report-export-link { background: #1d2b23; color: #d3e2d7; border-color: #3a4b40; }
 html.dark-mode .manual-content { color: #c4d2c8; }
+html.dark-mode .record-form label, html.dark-mode .team-add-form label, html.dark-mode .store-create-form label, html.dark-mode .store-details-form label { color: var(--ink); }
+html.dark-mode .auth-form label { color: var(--ink); }
+html.dark-mode .pos-cart-form label, html.dark-mode .pos-checkout-form label, html.dark-mode .pos-tax-settings label { color: var(--ink); }
+html.dark-mode .gift-card-issue-form label { color: var(--ink); }
+html.dark-mode .product-option-form label { color: var(--ink); }
+html.dark-mode .team-add-stores legend, html.dark-mode .team-store-assignment-form legend { color: var(--muted); }
+html.dark-mode .team-add-stores label, html.dark-mode .team-store-assignment-form fieldset label { color: var(--ink); }
+html.dark-mode .search-form { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .search-form select { background: #1d2b23; color: var(--ink); border-color: var(--line); }
+html.dark-mode .record-form input, html.dark-mode .search-form input, html.dark-mode .adjustment-form input, html.dark-mode .record-form textarea { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .product-import-form input[type="file"] { background: #1d2b23; }
+html.dark-mode .team-add-form input, html.dark-mode .team-add-form select, html.dark-mode .team-role-form select { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .store-create-form input, html.dark-mode .store-details-form input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .pos-cart-form input, html.dark-mode .pos-cart-form select, html.dark-mode .pos-checkout-form input, html.dark-mode .pos-tax-settings input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .supplier-followup-form input, html.dark-mode .supplier-followup-form select { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .supplier-invoice-entry-form input, html.dark-mode .supplier-invoice-entry-form select { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .gift-card-issue-form input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .product-edit-form input, html.dark-mode .customer-edit-form input, html.dark-mode .customer-edit-form textarea, html.dark-mode .supplier-edit-form input, html.dark-mode .supplier-edit-form textarea { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .product-variant-editor input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .product-option-form input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .purchase-return-form input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .transaction-action-form input:not([type="checkbox"]) { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .receipt-share input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .header-store { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .header-store span { color: var(--muted); }
+html.dark-mode .product-variants-content, html.dark-mode .customer-edit-form, html.dark-mode .product-edit-form, html.dark-mode .supplier-edit-form, html.dark-mode .purchase-return-history-list article, html.dark-mode .supplier-invoice-card, html.dark-mode .custom-tax-item, html.dark-mode .store-card, html.dark-mode .pos-checkout-form, html.dark-mode .purchase-return-form { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .customer-history-list, html.dark-mode .product-variant-editor, html.dark-mode .store-card { background: var(--paper); }
+html.dark-mode .product-option-chip { background: #1b2b22; border-color: var(--line); color: var(--ink); }
+html.dark-mode .settings-card { background: var(--paper); border-color: var(--line); }
+html.dark-mode .settings-card h2 { color: var(--ink); }
+html.dark-mode .settings-card-link { color: var(--green); }
+html.dark-mode .setup-panel { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .setup-copy h2 { color: var(--ink); }
+html.dark-mode .settings-table th { background: #1b2b22; color: #b6c7ba; border-color: var(--line); }
+html.dark-mode .settings-table td { background: transparent; border-color: var(--line); color: var(--ink); }
+html.dark-mode .settings-table tbody tr:hover, html.dark-mode .settings-table tbody tr:focus { background: #1a2a21; }
+html.dark-mode .settings-tile { color: var(--ink); }
+html.dark-mode .settings-tile strong { color: var(--ink); }
+html.dark-mode .settings-tile span { color: var(--muted); }
+html.dark-mode .movement-table th { background: #1b2b22; color: #b6c7ba; border-color: var(--line); }
+html.dark-mode .movement-table td { background: transparent; border-color: var(--line); color: var(--ink); }
+html.dark-mode .movement-table td strong { color: var(--ink); }
+html.dark-mode .operation-table tbody tr:hover { background: transparent; }
+html.dark-mode .pos-totals { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .pos-held-card, html.dark-mode .pos-cart-line { border-color: var(--line); }
+html.dark-mode .transaction-actions details { background: var(--paper); }
+html.dark-mode .transaction-actions summary { color: var(--green); }
+html.dark-mode .transaction-return-line { border-color: var(--line); }
+html.dark-mode .receipt-page-actions { color: var(--ink); }
+html.dark-mode .shared-receipt-items > div { border-color: var(--line); }
+html.dark-mode .shared-receipt-items small { color: var(--muted); }
+html.dark-mode .receipt-business { border-color: var(--line); }
+html.dark-mode .receipt-business h2, html.dark-mode .receipt-business strong { color: var(--ink); }
+html.dark-mode .receipt-business p, html.dark-mode .receipt-business span { color: var(--muted); }
+html.dark-mode .receipt-parties { border-color: var(--line); }
+html.dark-mode .receipt-parties strong { color: var(--ink); }
+html.dark-mode .receipt-parties span, html.dark-mode .receipt-parties small { color: var(--muted); }
+html.dark-mode .receipt-lines { color: var(--ink); }
+html.dark-mode .receipt-lines td small { color: var(--muted); }
+html.dark-mode .receipt-totals > div { color: var(--ink); }
+html.dark-mode .receipt-totals dt { color: var(--muted); }
+html.dark-mode .receipt-payment, html.dark-mode .receipt-refunds { border-color: var(--line); }
+html.dark-mode .receipt-payment h3, html.dark-mode .receipt-refunds h3 { color: var(--ink); }
+html.dark-mode .receipt-refunds article { border-color: var(--line); }
+html.dark-mode .receipt-refunds article span, html.dark-mode .receipt-refunds article small { color: var(--muted); }
+html.dark-mode .receipt-note { background: #1a2a21; color: var(--ink); border-color: var(--line); }
+html.dark-mode .receipt-footer { color: var(--muted); border-color: var(--line); }
+html.dark-mode .audit-log-details summary { color: var(--green); }
+html.dark-mode .audit-log-details pre { background: #1a2a21; border-color: var(--line); color: var(--ink); }
+html.dark-mode .customer-status-button { color: var(--green); }
+html.dark-mode .customer-filter-link { color: var(--green); }
+html.dark-mode .product-status-button { color: var(--green); }
+html.dark-mode .order-status { background: #1b2b22; color: #a5b4aa; border-color: var(--line); }
+html.dark-mode .order-status-paid, html.dark-mode .order-status-partially_paid { background: #1c3c2b; color: #7dd3a9; }
+html.dark-mode .order-status-refunded, html.dark-mode .order-status-cancelled { background: #3c2a1b; color: #d4a876; }
+html.dark-mode .order-status-overdue { background: #3c1b1b; color: #f19c8a; }
+html.dark-mode .order-status-missing-date { background: #3c2a1b; color: #d4a876; }
+html.dark-mode .customer-order-items li, html.dark-mode .customer-order-items small { color: var(--ink); }
+html.dark-mode .customer-order-items small { color: var(--muted); }
+html.dark-mode .customer-order-footer { color: var(--muted); border-color: var(--line); }
+html.dark-mode .customer-payment-list { border-color: var(--line); color: var(--muted); }
+html.dark-mode .dashboard-stock-list strong { color: var(--ink); }
+html.dark-mode .dashboard-stock-list small, html.dark-mode .dashboard-stock-list li > span, html.dark-mode .dashboard-stock-more { color: var(--muted); }
+html.dark-mode .dashboard-stock-out { color: #f19c8a; }
+html.dark-mode .help-grid h2 { color: var(--ink); }
+html.dark-mode .help-grid p, html.dark-mode .help-grid li { color: var(--muted); }
+html.dark-mode .help-grid code { background: #1b2b22; color: #7dd3a9; }
+html.dark-mode .manual-heading { color: var(--green); }
+html.dark-mode .manual-heading-major { border-color: var(--line); }
+html.dark-mode .help-usage-grid figure { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .help-usage-grid figcaption { color: var(--green); }
+html.dark-mode .platform-panel { background: var(--paper); border-color: var(--line); }
+html.dark-mode .platform-table th { background: #1b2b22; color: #b6c7ba; border-color: var(--line); }
+html.dark-mode .platform-table td { background: transparent; border-color: var(--line); color: var(--ink); }
+html.dark-mode .platform-business-name small { color: var(--muted); }
+html.dark-mode .status-pill { background: #1b2b22; color: #a5b4aa; }
+html.dark-mode .status-active { background: #1c3c2b; color: #7dd3a9; }
+html.dark-mode .status-protected { background: #3c2a1b; color: #d4a876; }
+html.dark-mode .supplier-followup-form label { color: var(--ink); }
+html.dark-mode .supplier-followup-history li > strong { color: var(--ink); }
+html.dark-mode .supplier-invoice-panel-heading span { color: var(--muted); }
+html.dark-mode .supplier-invoice-card > header strong { color: var(--ink); }
+html.dark-mode .supplier-invoice-card > header span:not(.order-status) { color: var(--muted); }
+html.dark-mode .supplier-invoice-totals { background: #1a2a21; }
+html.dark-mode .supplier-invoice-totals dt { color: var(--muted); }
+html.dark-mode .supplier-invoice-totals dd { color: var(--ink); }
+html.dark-mode .supplier-invoice-history summary, html.dark-mode .supplier-invoice-create summary { color: var(--green); }
+html.dark-mode .supplier-invoice-history p { color: var(--muted); }
+html.dark-mode .supplier-invoice-entry-form label { color: var(--ink); }
+html.dark-mode .team-member-identity strong { color: var(--ink); }
+html.dark-mode .team-member-identity span, html.dark-mode .team-member-identity small { color: var(--muted); }
+html.dark-mode .team-owner-badge { background: #1c3c2b; color: #7dd3a9; }
+html.dark-mode .team-security-note { color: var(--muted); }
+html.dark-mode .store-card { background: var(--paper); border-color: var(--line); }
+html.dark-mode .store-card-heading h3 { color: var(--ink); }
+html.dark-mode .store-card-heading span:not(.order-status) { color: var(--muted); }
+html.dark-mode .store-access-page .data-panel { background: var(--paper); }
+html.dark-mode .store-access-page h1, html.dark-mode .store-access-page p:not(.eyebrow) { color: var(--ink); }
+html.dark-mode .transaction-search { color: var(--ink); }
+html.dark-mode .transaction-card-summary { color: var(--muted); }
+html.dark-mode .transaction-line-list > div { border-color: var(--line); color: var(--ink); }
+html.dark-mode .transaction-line-list small { color: var(--muted); }
+html.dark-mode .purchase-order-header > div:first-child strong { color: var(--ink); }
+html.dark-mode .purchase-order-header > div:first-child span, html.dark-mode .purchase-order-item small { color: var(--muted); }
+html.dark-mode .purchase-order-total > strong { color: var(--ink); }
+html.dark-mode .purchase-order-notes { color: var(--muted); }
+html.dark-mode .purchase-order-item { border-color: var(--line); }
+html.dark-mode .purchase-order-item > span strong { color: var(--ink); }
+html.dark-mode .purchase-order-item label { color: var(--muted); }
+html.dark-mode .purchase-order-item input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .purchase-return-form label { color: var(--ink); }
+html.dark-mode .purchase-return-history { color: var(--green); border-color: var(--line); }
+html.dark-mode .purchase-return-history-list article { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .purchase-return-history-list article strong { color: var(--ink); }
+html.dark-mode .purchase-return-history-list article span, html.dark-mode .purchase-return-history-list article small { color: var(--muted); }
+html.dark-mode .report-period-form { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .report-period-form label { color: var(--ink); }
+html.dark-mode .report-period-form select { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .inventory-search-form input { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .register-shift-form { border-color: var(--line); }
+html.dark-mode .register-shift-disclaimer { color: var(--muted); }
+html.dark-mode .pos-toolbar { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .pos-product-search { background: #1d2b23; border-color: var(--line); color: var(--ink); }
+html.dark-mode .pos-product-option { background: transparent; border-color: var(--line); color: var(--ink); }
+html.dark-mode .pos-product-option strong { color: var(--ink); }
+html.dark-mode .pos-product-option small { color: var(--muted); }
+html.dark-mode .gift-card-pos-summary, html.dark-mode .gift-card-pos-cash-due { color: var(--muted); }
+html.dark-mode .pos-cart-line > span strong { color: var(--ink); }
+html.dark-mode .pos-cart-line > span small { color: var(--muted); }
+html.dark-mode .pos-remove-line { color: var(--error); }
+html.dark-mode .pos-totals { background: #1a2a21; }
+html.dark-mode .pos-totals dt { color: var(--muted); }
+html.dark-mode .pos-totals dd { color: var(--ink); }
+html.dark-mode .custom-tax-item-summary strong { color: var(--ink); }
+html.dark-mode .custom-tax-item-summary p { color: var(--muted); }
+html.dark-mode .custom-tax-item { background: #1a2a21; border-color: var(--line); }
+html.dark-mode .gift-card-history summary { color: var(--green); }
+html.dark-mode .gift-card-history ul { background: var(--paper); }
+html.dark-mode .gift-card-history li { border-color: var(--line); color: var(--ink); }
+html.dark-mode .gift-card-history li small, html.dark-mode .gift-card-history > small { color: var(--muted); }
+html.dark-mode .gift-card-status-form small { color: var(--muted); }
+html.dark-mode .gift-card-issued-code { background: #1c3c2b; border-color: var(--line); color: #7dd3a9; }
+html.dark-mode .gift-card-issued-code strong { color: #7dd3a9; }
+html.dark-mode .movement-table td:first-child { color: var(--muted); }
 
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
@@ -107,6 +271,7 @@ button { cursor: pointer; }
 .theme-toggle { width: fit-content; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--green-dark); box-shadow: 0 5px 15px rgba(24, 58, 43, .08); font-size: 12px; font-weight: 800; }
 .theme-toggle:hover { background: var(--green-pale); }
 html.dark-mode .theme-toggle { border-color: #3a4b40; background: #1d2b23; color: #d3e2d7; }
+html.dark-mode .theme-toggle:hover { background: #1c3c2b; }
 .button-quiet:hover { background: #f7f8f6; }
 .workspace-main { min-width: 0; padding: 31px clamp(22px, 4vw, 55px) 25px; }
 .workspace-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-right: 130px; padding-bottom: 29px; border-bottom: 1px solid var(--line); }

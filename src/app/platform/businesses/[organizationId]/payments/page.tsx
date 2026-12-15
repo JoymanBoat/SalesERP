@@ -7,7 +7,7 @@ import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { prisma } from "@/lib/prisma";
 
 import { PlatformShell } from "../../../platform-shell";
-import { PaidSubscriptionActivationForm, PaymentForm, TrialActivationForm, VoidPaymentForm } from "./payment-forms";
+import { ManualSubscriptionAssignmentForm, PaidSubscriptionActivationForm, PaymentForm, TrialActivationForm, VoidPaymentForm } from "./payment-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +62,10 @@ export default async function SubscriptionPaymentsPage({ params }: { params: Pro
         </div>
       </section>
       <div className="platform-package-notice" role="note"><strong>Manual payment confirmation</strong><p>Record only money received outside the app. Activating a paid plan requires an unused, non-voided payment for this business; the app does not collect or verify funds. Trial access lasts 30 days. Paid billing terms use calendar months or years, and a renewal extends from the current expiry.</p></div>
+      <section className="platform-panel" aria-labelledby="assign-manual">
+        <div className="platform-panel-heading"><div><p className="platform-eyebrow">ADMIN TOOLS</p><h2 id="assign-manual">Assign subscription manually</h2><p>Override subscription settings for this business with a custom duration.</p></div></div>
+        <ManualSubscriptionAssignmentForm organizationId={organization.id} packages={packages} />
+      </section>
       <section className="platform-panel" aria-labelledby="record-payment">
         <div className="platform-panel-heading"><div><p className="platform-eyebrow">MANUAL ENTRY</p><h2 id="record-payment">Record a payment</h2></div></div>
         <PaymentForm organizationId={organization.id} packages={packages} />

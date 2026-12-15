@@ -153,6 +153,7 @@ enum PaymentMode {
   MOMO
   CHEQUE
   BANK_TRANSFER
+  OTHER
 }
 
 enum ProductApprovalRequestType {
@@ -1478,6 +1479,7 @@ model PaymentModeSetting {
   id             String       @id @default(cuid())
   organizationId String
   mode           PaymentMode
+  customName     String?
   enabled        Boolean      @default(true)
   displayOrder   Int          @default(0)
   createdAt      DateTime     @default(now())
