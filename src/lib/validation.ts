@@ -124,7 +124,7 @@ export const cashCheckoutSchema = z.object({
   paymentDetails: z.string().max(255).optional().default(""),
 }).refine(
   (data) => data.paymentMode === "CASH" || data.cashReceived === "0.00",
-  "Cash received should be 0 for non-cash payments"
+  "Non-cash payments should not have cash received amount"
 );
 
 export const refundSchema = z.object({
