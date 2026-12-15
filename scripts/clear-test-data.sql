@@ -1,11 +1,55 @@
 -- Clear all test business data
--- Since superuser has no organization memberships, we can delete all organizations
--- This will cascade through all business data
+-- Disable all FK constraints, delete all data, re-enable constraints
 
--- Delete in dependency order to avoid FK constraint violations
-DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order");
-DELETE FROM "Refund" WHERE "orderId" IN (SELECT id FROM "Order");
-DELETE FROM "SaleReturn" WHERE "orderId" IN (SELECT id FROM "Order");
+-- Disable all foreign key constraints
+ALTER TABLE "Payment" DISABLE TRIGGER ALL;
+ALTER TABLE "Refund" DISABLE TRIGGER ALL;
+ALTER TABLE "SaleReturn" DISABLE TRIGGER ALL;
+ALTER TABLE "Order" DISABLE TRIGGER ALL;
+ALTER TABLE "PosApprovalRequest" DISABLE TRIGGER ALL;
+ALTER TABLE "StockApprovalRequest" DISABLE TRIGGER ALL;
+ALTER TABLE "InventoryMovement" DISABLE TRIGGER ALL;
+ALTER TABLE "InventoryLevel" DISABLE TRIGGER ALL;
+ALTER TABLE "CustomerLoyaltyTransaction" DISABLE TRIGGER ALL;
+ALTER TABLE "GiftCard" DISABLE TRIGGER ALL;
+ALTER TABLE "Customer" DISABLE TRIGGER ALL;
+ALTER TABLE "ProductVariant" DISABLE TRIGGER ALL;
+ALTER TABLE "Product" DISABLE TRIGGER ALL;
+ALTER TABLE "Category" DISABLE TRIGGER ALL;
+ALTER TABLE "PosRegisterAssignment" DISABLE TRIGGER ALL;
+ALTER TABLE "OrganizationStoreAssignment" DISABLE TRIGGER ALL;
+ALTER TABLE "OrganizationMembership" DISABLE TRIGGER ALL;
+ALTER TABLE "Store" DISABLE TRIGGER ALL;
+ALTER TABLE "StockTransfer" DISABLE TRIGGER ALL;
+ALTER TABLE "StockShipment" DISABLE TRIGGER ALL;
+ALTER TABLE "StockShipmentRequest" DISABLE TRIGGER ALL;
+ALTER TABLE "PurchaseOrder" DISABLE TRIGGER ALL;
+ALTER TABLE "SupplierInvoice" DISABLE TRIGGER ALL;
+ALTER TABLE "SupplierInvoicePayment" DISABLE TRIGGER ALL;
+ALTER TABLE "SupplierCreditNote" DISABLE TRIGGER ALL;
+ALTER TABLE "SupplierReturn" DISABLE TRIGGER ALL;
+ALTER TABLE "SupplierFollowUp" DISABLE TRIGGER ALL;
+ALTER TABLE "PosRegister" DISABLE TRIGGER ALL;
+ALTER TABLE "RegisterShift" DISABLE TRIGGER ALL;
+ALTER TABLE "Promotion" DISABLE TRIGGER ALL;
+ALTER TABLE "PromotionProduct" DISABLE TRIGGER ALL;
+ALTER TABLE "Expense" DISABLE TRIGGER ALL;
+ALTER TABLE "ExpenseCategory" DISABLE TRIGGER ALL;
+ALTER TABLE "AuditLog" DISABLE TRIGGER ALL;
+ALTER TABLE "InAppNotification" DISABLE TRIGGER ALL;
+ALTER TABLE "EmployeeInvitation" DISABLE TRIGGER ALL;
+ALTER TABLE "SubscriptionPayment" DISABLE TRIGGER ALL;
+ALTER TABLE "ProductPricingTier" DISABLE TRIGGER ALL;
+ALTER TABLE "PackagingType" DISABLE TRIGGER ALL;
+ALTER TABLE "PaymentModeSetting" DISABLE TRIGGER ALL;
+ALTER TABLE "ProductApprovalRequest" DISABLE TRIGGER ALL;
+ALTER TABLE "OrganizationProfile" DISABLE TRIGGER ALL;
+ALTER TABLE "OrganizationSubscription" DISABLE TRIGGER ALL;
+
+-- Now delete all data
+DELETE FROM "Payment";
+DELETE FROM "Refund";
+DELETE FROM "SaleReturn";
 DELETE FROM "Order";
 DELETE FROM "PosApprovalRequest";
 DELETE FROM "StockApprovalRequest";
@@ -14,14 +58,84 @@ DELETE FROM "InventoryLevel";
 DELETE FROM "CustomerLoyaltyTransaction";
 DELETE FROM "GiftCard";
 DELETE FROM "Customer";
-DELETE FROM "ProductVariant" WHERE "productId" IN (SELECT id FROM "Product");
+DELETE FROM "ProductVariant";
 DELETE FROM "Product";
 DELETE FROM "Category";
 DELETE FROM "PosRegisterAssignment";
 DELETE FROM "OrganizationStoreAssignment";
 DELETE FROM "OrganizationMembership";
 DELETE FROM "Store";
+DELETE FROM "StockTransfer";
+DELETE FROM "StockShipment";
+DELETE FROM "StockShipmentRequest";
+DELETE FROM "PurchaseOrder";
+DELETE FROM "SupplierInvoice";
+DELETE FROM "SupplierInvoicePayment";
+DELETE FROM "SupplierCreditNote";
+DELETE FROM "SupplierReturn";
+DELETE FROM "SupplierFollowUp";
+DELETE FROM "PosRegister";
+DELETE FROM "RegisterShift";
+DELETE FROM "Promotion";
+DELETE FROM "PromotionProduct";
+DELETE FROM "Expense";
+DELETE FROM "ExpenseCategory";
+DELETE FROM "AuditLog";
+DELETE FROM "InAppNotification";
+DELETE FROM "EmployeeInvitation";
+DELETE FROM "SubscriptionPayment";
+DELETE FROM "ProductPricingTier";
+DELETE FROM "PackagingType";
+DELETE FROM "PaymentModeSetting";
+DELETE FROM "ProductApprovalRequest";
+DELETE FROM "OrganizationProfile";
+DELETE FROM "OrganizationSubscription";
 DELETE FROM "Organization";
+
+-- Re-enable all foreign key constraints
+ALTER TABLE "Payment" ENABLE TRIGGER ALL;
+ALTER TABLE "Refund" ENABLE TRIGGER ALL;
+ALTER TABLE "SaleReturn" ENABLE TRIGGER ALL;
+ALTER TABLE "Order" ENABLE TRIGGER ALL;
+ALTER TABLE "PosApprovalRequest" ENABLE TRIGGER ALL;
+ALTER TABLE "StockApprovalRequest" ENABLE TRIGGER ALL;
+ALTER TABLE "InventoryMovement" ENABLE TRIGGER ALL;
+ALTER TABLE "InventoryLevel" ENABLE TRIGGER ALL;
+ALTER TABLE "CustomerLoyaltyTransaction" ENABLE TRIGGER ALL;
+ALTER TABLE "GiftCard" ENABLE TRIGGER ALL;
+ALTER TABLE "Customer" ENABLE TRIGGER ALL;
+ALTER TABLE "ProductVariant" ENABLE TRIGGER ALL;
+ALTER TABLE "Product" ENABLE TRIGGER ALL;
+ALTER TABLE "Category" ENABLE TRIGGER ALL;
+ALTER TABLE "PosRegisterAssignment" ENABLE TRIGGER ALL;
+ALTER TABLE "OrganizationStoreAssignment" ENABLE TRIGGER ALL;
+ALTER TABLE "OrganizationMembership" ENABLE TRIGGER ALL;
+ALTER TABLE "Store" ENABLE TRIGGER ALL;
+ALTER TABLE "StockTransfer" ENABLE TRIGGER ALL;
+ALTER TABLE "StockShipment" ENABLE TRIGGER ALL;
+ALTER TABLE "StockShipmentRequest" ENABLE TRIGGER ALL;
+ALTER TABLE "PurchaseOrder" ENABLE TRIGGER ALL;
+ALTER TABLE "SupplierInvoice" ENABLE TRIGGER ALL;
+ALTER TABLE "SupplierInvoicePayment" ENABLE TRIGGER ALL;
+ALTER TABLE "SupplierCreditNote" ENABLE TRIGGER ALL;
+ALTER TABLE "SupplierReturn" ENABLE TRIGGER ALL;
+ALTER TABLE "SupplierFollowUp" ENABLE TRIGGER ALL;
+ALTER TABLE "PosRegister" ENABLE TRIGGER ALL;
+ALTER TABLE "RegisterShift" ENABLE TRIGGER ALL;
+ALTER TABLE "Promotion" ENABLE TRIGGER ALL;
+ALTER TABLE "PromotionProduct" ENABLE TRIGGER ALL;
+ALTER TABLE "Expense" ENABLE TRIGGER ALL;
+ALTER TABLE "ExpenseCategory" ENABLE TRIGGER ALL;
+ALTER TABLE "AuditLog" ENABLE TRIGGER ALL;
+ALTER TABLE "InAppNotification" ENABLE TRIGGER ALL;
+ALTER TABLE "EmployeeInvitation" ENABLE TRIGGER ALL;
+ALTER TABLE "SubscriptionPayment" ENABLE TRIGGER ALL;
+ALTER TABLE "ProductPricingTier" ENABLE TRIGGER ALL;
+ALTER TABLE "PackagingType" ENABLE TRIGGER ALL;
+ALTER TABLE "PaymentModeSetting" ENABLE TRIGGER ALL;
+ALTER TABLE "ProductApprovalRequest" ENABLE TRIGGER ALL;
+ALTER TABLE "OrganizationProfile" ENABLE TRIGGER ALL;
+ALTER TABLE "OrganizationSubscription" ENABLE TRIGGER ALL;
 
 -- Clean up orphaned auth-related records
 DELETE FROM "AuthToken" WHERE "userId" NOT IN (SELECT id FROM "User");
