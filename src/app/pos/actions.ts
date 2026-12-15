@@ -939,7 +939,7 @@ export async function checkoutCash(
         throw new Error("GIFT_CARD_REDEMPTION_INVALID");
       }
       const cashDue = amountDue.minus(giftCardAmount);
-      if (cashReceived.lessThan(cashDue)) throw new Error("SALE_CASH_SHORT");
+      if (parsed.data.paymentMode === "CASH" && cashReceived.lessThan(cashDue)) throw new Error("SALE_CASH_SHORT");
       if (cashDue.isZero() && cashReceived.greaterThan(0)) throw new Error("SALE_CASH_NOT_REQUIRED");
       let customerBalance = 0n;
       if (order.customerId) {
@@ -1170,7 +1170,7 @@ export async function checkoutCash(
         data: { 
           status: OrderStatus.PAID, 
           loyaltyPointsEarned: BigInt(pointsEarned),
-          paymentMode: formData.get("paymentMode") as any,
+          paymentMode: parsed.data.paymentMode,
         },
       });
       await transaction.auditLog.create({
