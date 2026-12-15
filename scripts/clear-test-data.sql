@@ -20,23 +20,23 @@ WHERE id NOT IN (
   -- Keep organizations if any user in it is a platform admin
   SELECT DISTINCT org.id 
   FROM "Organization" org
-  JOIN "OrganizationMembership" om ON org.id = om.organizationId
-  JOIN "User" u ON om.userId = u.id
-  JOIN "PlatformAdmin" pa ON u.id = pa.userId
+  JOIN "OrganizationMembership" om ON org.id = om."organizationId"
+  JOIN "User" u ON om."userId" = u.id
+  JOIN "PlatformAdmin" pa ON u.id = pa."userId"
 );
 
 -- Clean up any remaining data not cascaded
 -- Remove orphaned auth tokens
 DELETE FROM "AuthToken" 
-WHERE userId NOT IN (SELECT id FROM "User" WHERE email IS NOT NULL);
+WHERE "userId" NOT IN (SELECT id FROM "User");
 
 -- Remove orphaned sessions
 DELETE FROM "Session" 
-WHERE userId NOT IN (SELECT id FROM "User");
+WHERE "userId" NOT IN (SELECT id FROM "User");
 
 -- Remove orphaned accounts (OAuth/social login)
 DELETE FROM "Account" 
-WHERE userId NOT IN (SELECT id FROM "User");
+WHERE "userId" NOT IN (SELECT id FROM "User");
 
 -- Remove login throttle entries (cleanup)
 DELETE FROM "LoginThrottle" 
@@ -45,7 +45,7 @@ WHERE "expiresAt" < NOW();
 -- Verify superuser accounts still exist
 SELECT id, email, name, (SELECT COUNT(*) FROM "PlatformAdmin" WHERE "userId" = "User".id) as is_platform_admin
 FROM "User" 
-WHERE "PlatformAdmin" IS NOT NULL 
+WHERE id IN (SELECT "userId" FROM "PlatformAdmin")
 OR email LIKE '%admin%'
 ORDER BY "createdAt" DESC;
 
