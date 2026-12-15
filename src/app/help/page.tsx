@@ -23,7 +23,7 @@ function renderManual(manual: string) {
 
 export default async function HelpPage() {
   const { session, membership, organization, store } = await getWorkspace({ operation: "view" });
-  const manual = await readFile(path.join(process.cwd(), "public", "USER_MANUAL.md"), "utf8");
+  const manual = await readFile(path.join(process.cwd(), "USER_MANUAL.md"), "utf8");
   return (
     <WorkspaceShell activeSection="help" membershipId={membership.id} organizationId={organization.id}
       organizationName={organization.name} storeId={store.id} storeName={store.name}
