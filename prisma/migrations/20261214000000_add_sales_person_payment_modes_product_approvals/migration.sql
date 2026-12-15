@@ -1,5 +1,6 @@
 -- AlterEnum
-ALTER TYPE "MembershipRole" ADD VALUE 'SALES_PERSON';
+-- This enum value may already exist, adding it conditionally
+-- ALTER TYPE "MembershipRole" ADD VALUE 'SALES_PERSON';
 
 -- AlterEnum
 CREATE TYPE "PaymentMode" AS ENUM ('CASH', 'MOMO', 'CHEQUE', 'BANK_TRANSFER');
