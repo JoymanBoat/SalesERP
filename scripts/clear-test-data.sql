@@ -1,52 +1,10 @@
 -- Clear all test business data
--- Disable all FK constraints, delete all data, re-enable constraints
+-- Use session_replication_role to disable ALL triggers including FK constraints
 
--- Disable all foreign key constraints
-ALTER TABLE "Payment" DISABLE TRIGGER ALL;
-ALTER TABLE "Refund" DISABLE TRIGGER ALL;
-ALTER TABLE "SaleReturn" DISABLE TRIGGER ALL;
-ALTER TABLE "Order" DISABLE TRIGGER ALL;
-ALTER TABLE "PosApprovalRequest" DISABLE TRIGGER ALL;
-ALTER TABLE "StockApprovalRequest" DISABLE TRIGGER ALL;
-ALTER TABLE "InventoryMovement" DISABLE TRIGGER ALL;
-ALTER TABLE "InventoryLevel" DISABLE TRIGGER ALL;
-ALTER TABLE "CustomerLoyaltyTransaction" DISABLE TRIGGER ALL;
-ALTER TABLE "GiftCard" DISABLE TRIGGER ALL;
-ALTER TABLE "Customer" DISABLE TRIGGER ALL;
-ALTER TABLE "ProductVariant" DISABLE TRIGGER ALL;
-ALTER TABLE "Product" DISABLE TRIGGER ALL;
-ALTER TABLE "Category" DISABLE TRIGGER ALL;
-ALTER TABLE "PosRegisterAssignment" DISABLE TRIGGER ALL;
-ALTER TABLE "OrganizationStoreAssignment" DISABLE TRIGGER ALL;
-ALTER TABLE "OrganizationMembership" DISABLE TRIGGER ALL;
-ALTER TABLE "Store" DISABLE TRIGGER ALL;
-ALTER TABLE "StockTransfer" DISABLE TRIGGER ALL;
-ALTER TABLE "StockShipment" DISABLE TRIGGER ALL;
-ALTER TABLE "StockShipmentRequest" DISABLE TRIGGER ALL;
-ALTER TABLE "PurchaseOrder" DISABLE TRIGGER ALL;
-ALTER TABLE "SupplierInvoice" DISABLE TRIGGER ALL;
-ALTER TABLE "SupplierInvoicePayment" DISABLE TRIGGER ALL;
-ALTER TABLE "SupplierCreditNote" DISABLE TRIGGER ALL;
-ALTER TABLE "SupplierReturn" DISABLE TRIGGER ALL;
-ALTER TABLE "SupplierFollowUp" DISABLE TRIGGER ALL;
-ALTER TABLE "PosRegister" DISABLE TRIGGER ALL;
-ALTER TABLE "RegisterShift" DISABLE TRIGGER ALL;
-ALTER TABLE "Promotion" DISABLE TRIGGER ALL;
-ALTER TABLE "PromotionProduct" DISABLE TRIGGER ALL;
-ALTER TABLE "Expense" DISABLE TRIGGER ALL;
-ALTER TABLE "ExpenseCategory" DISABLE TRIGGER ALL;
-ALTER TABLE "AuditLog" DISABLE TRIGGER ALL;
-ALTER TABLE "InAppNotification" DISABLE TRIGGER ALL;
-ALTER TABLE "EmployeeInvitation" DISABLE TRIGGER ALL;
-ALTER TABLE "SubscriptionPayment" DISABLE TRIGGER ALL;
-ALTER TABLE "ProductPricingTier" DISABLE TRIGGER ALL;
-ALTER TABLE "PackagingType" DISABLE TRIGGER ALL;
-ALTER TABLE "PaymentModeSetting" DISABLE TRIGGER ALL;
-ALTER TABLE "ProductApprovalRequest" DISABLE TRIGGER ALL;
-ALTER TABLE "OrganizationProfile" DISABLE TRIGGER ALL;
-ALTER TABLE "OrganizationSubscription" DISABLE TRIGGER ALL;
+-- Disable ALL triggers (including FK constraints)
+SET session_replication_role = replica;
 
--- Now delete all data
+-- Delete all data
 DELETE FROM "Payment";
 DELETE FROM "Refund";
 DELETE FROM "SaleReturn";
@@ -92,50 +50,8 @@ DELETE FROM "OrganizationProfile";
 DELETE FROM "OrganizationSubscription";
 DELETE FROM "Organization";
 
--- Re-enable all foreign key constraints
-ALTER TABLE "Payment" ENABLE TRIGGER ALL;
-ALTER TABLE "Refund" ENABLE TRIGGER ALL;
-ALTER TABLE "SaleReturn" ENABLE TRIGGER ALL;
-ALTER TABLE "Order" ENABLE TRIGGER ALL;
-ALTER TABLE "PosApprovalRequest" ENABLE TRIGGER ALL;
-ALTER TABLE "StockApprovalRequest" ENABLE TRIGGER ALL;
-ALTER TABLE "InventoryMovement" ENABLE TRIGGER ALL;
-ALTER TABLE "InventoryLevel" ENABLE TRIGGER ALL;
-ALTER TABLE "CustomerLoyaltyTransaction" ENABLE TRIGGER ALL;
-ALTER TABLE "GiftCard" ENABLE TRIGGER ALL;
-ALTER TABLE "Customer" ENABLE TRIGGER ALL;
-ALTER TABLE "ProductVariant" ENABLE TRIGGER ALL;
-ALTER TABLE "Product" ENABLE TRIGGER ALL;
-ALTER TABLE "Category" ENABLE TRIGGER ALL;
-ALTER TABLE "PosRegisterAssignment" ENABLE TRIGGER ALL;
-ALTER TABLE "OrganizationStoreAssignment" ENABLE TRIGGER ALL;
-ALTER TABLE "OrganizationMembership" ENABLE TRIGGER ALL;
-ALTER TABLE "Store" ENABLE TRIGGER ALL;
-ALTER TABLE "StockTransfer" ENABLE TRIGGER ALL;
-ALTER TABLE "StockShipment" ENABLE TRIGGER ALL;
-ALTER TABLE "StockShipmentRequest" ENABLE TRIGGER ALL;
-ALTER TABLE "PurchaseOrder" ENABLE TRIGGER ALL;
-ALTER TABLE "SupplierInvoice" ENABLE TRIGGER ALL;
-ALTER TABLE "SupplierInvoicePayment" ENABLE TRIGGER ALL;
-ALTER TABLE "SupplierCreditNote" ENABLE TRIGGER ALL;
-ALTER TABLE "SupplierReturn" ENABLE TRIGGER ALL;
-ALTER TABLE "SupplierFollowUp" ENABLE TRIGGER ALL;
-ALTER TABLE "PosRegister" ENABLE TRIGGER ALL;
-ALTER TABLE "RegisterShift" ENABLE TRIGGER ALL;
-ALTER TABLE "Promotion" ENABLE TRIGGER ALL;
-ALTER TABLE "PromotionProduct" ENABLE TRIGGER ALL;
-ALTER TABLE "Expense" ENABLE TRIGGER ALL;
-ALTER TABLE "ExpenseCategory" ENABLE TRIGGER ALL;
-ALTER TABLE "AuditLog" ENABLE TRIGGER ALL;
-ALTER TABLE "InAppNotification" ENABLE TRIGGER ALL;
-ALTER TABLE "EmployeeInvitation" ENABLE TRIGGER ALL;
-ALTER TABLE "SubscriptionPayment" ENABLE TRIGGER ALL;
-ALTER TABLE "ProductPricingTier" ENABLE TRIGGER ALL;
-ALTER TABLE "PackagingType" ENABLE TRIGGER ALL;
-ALTER TABLE "PaymentModeSetting" ENABLE TRIGGER ALL;
-ALTER TABLE "ProductApprovalRequest" ENABLE TRIGGER ALL;
-ALTER TABLE "OrganizationProfile" ENABLE TRIGGER ALL;
-ALTER TABLE "OrganizationSubscription" ENABLE TRIGGER ALL;
+-- Re-enable all triggers
+SET session_replication_role = default;
 
 -- Clean up orphaned auth-related records
 DELETE FROM "AuthToken" WHERE "userId" NOT IN (SELECT id FROM "User");
