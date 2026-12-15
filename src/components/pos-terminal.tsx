@@ -553,7 +553,7 @@ export function PosTerminal({
             
             {paymentModes.length > 1 && (
               <label>
-                Payment Mode
+                Payment Method
                 <select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value); setPaymentDetails(""); }}>
                   {paymentModes.map((mode) => (
                     <option key={mode} value={mode}>

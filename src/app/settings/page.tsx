@@ -40,9 +40,9 @@ export default async function SettingsPage() {
         {membership.role === MembershipRole.OWNER && (
           <Link className="settings-card" href="/settings/payment-modes">
             <span className="settings-card-icon"><CreditCard size={22} aria-hidden="true" /></span>
-            <h2>Payment Modes</h2>
+            <h2>Payment Methods</h2>
             <p>Configure payment methods available at the point of sale.</p>
-            <span className="settings-card-link">Manage payment modes <ArrowRight size={16} aria-hidden="true" /></span>
+            <span className="settings-card-link">Manage payment methods <ArrowRight size={16} aria-hidden="true" /></span>
           </Link>
         )}
         <Link className="settings-card" href="/settings/expense-categories">

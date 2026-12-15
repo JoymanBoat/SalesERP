@@ -41,9 +41,9 @@ export default async function PaymentModesPage() {
       <header className="workspace-header">
         <div>
           <p className="breadcrumbs">
-            <Link href="/dashboard">Workspace</Link> / <Link href="/settings">Settings</Link> / Payment Modes
+            <Link href="/dashboard">Workspace</Link> / <Link href="/settings">Settings</Link> / Payment Methods
           </p>
-          <h1>Payment Modes</h1>
+          <h1>Payment Methods</h1>
           <p className="header-note">Configure payment methods available at the point of sale.</p>
         </div>
       </header>
@@ -51,8 +51,8 @@ export default async function PaymentModesPage() {
       <div className="data-panel">
         <div className="panel-title-row">
           <div>
-            <h2>Payment Mode Configuration</h2>
-            <p>Enable or disable payment modes and set their display order. At least one mode must be enabled.</p>
+            <h2>Payment Method Configuration</h2>
+            <p>Enable or disable payment methods and set their display order. At least one method must be enabled.</p>
           </div>
         </div>
 

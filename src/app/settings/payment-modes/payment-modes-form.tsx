@@ -38,7 +38,7 @@ export default function PaymentModesForm({
     }));
 
     if (!modesArray.some((m) => m.enabled)) {
-      alert("At least one payment mode must be enabled.");
+      alert("At least one payment method must be enabled.");
       return;
     }
 
@@ -65,7 +65,7 @@ export default function PaymentModesForm({
                   <strong>{PAYMENT_MODES[mode.mode as keyof typeof PAYMENT_MODES]?.label || mode.mode}</strong>
                   <br />
                   <small>
-                    {PAYMENT_MODES[mode.mode as keyof typeof PAYMENT_MODES]?.description || "Payment mode"}
+                    {PAYMENT_MODES[mode.mode as keyof typeof PAYMENT_MODES]?.description || "Payment method"}
                   </small>
                 </span>
               </label>
@@ -96,7 +96,7 @@ export default function PaymentModesForm({
       )}
 
       <button type="submit" className="button-primary" disabled={isPending}>
-        {isPending ? "Saving payment modes..." : "Save payment modes"}
+        {isPending ? "Saving payment methods..." : "Save payment methods"}
       </button>
 
       <style jsx>{`
