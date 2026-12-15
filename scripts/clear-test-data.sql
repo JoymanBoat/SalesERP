@@ -1,65 +1,49 @@
--- Clear Test Data Script for Production Migration
--- Keeps superuser account(s) and clears all business data
--- WARNING: This deletes all organizations and their related data
+-- Clear all test business data while preserving superuser account
+-- Disables FK constraints, deletes in dependency order, then re-enables
 
--- First, identify superuser (platform admin)
--- Platform admins are users with a PlatformAdmin record
+-- Disable foreign key constraints temporarily
+ALTER TABLE "Order" DISABLE TRIGGER ALL;
+ALTER TABLE "Store" DISABLE TRIGGER ALL;
+ALTER TABLE "OrganizationMembership" DISABLE TRIGGER ALL;
 
--- Delete all organizations (cascade will handle related data)
--- This will cascade delete all business data including:
--- - Stores
--- - Products, Categories
--- - Customers, Suppliers
--- - Orders, PurchaseOrders
--- - Inventory data
--- - Memberships (but keep User records)
--- - Everything else tied to Organization
+-- Get superuser IDs to keep their organizations
+CREATE TEMP TABLE superuser_orgs AS
+SELECT DISTINCT org.id 
+FROM "Organization" org
+JOIN "OrganizationMembership" om ON org.id = om."organizationId"
+JOIN "User" u ON om."userId" = u.id
+JOIN "PlatformAdmin" pa ON u.id = pa."userId";
+
+-- Delete all data tied to organizations we're removing
+DELETE FROM "Order" 
+WHERE "organizationId" NOT IN (SELECT id FROM superuser_orgs);
+
+DELETE FROM "Store" 
+WHERE "organizationId" NOT IN (SELECT id FROM superuser_orgs);
 
 DELETE FROM "Organization" 
-WHERE id NOT IN (
-  -- Keep organizations if any user in it is a platform admin
-  SELECT DISTINCT org.id 
-  FROM "Organization" org
-  JOIN "OrganizationMembership" om ON org.id = om."organizationId"
-  JOIN "User" u ON om."userId" = u.id
-  JOIN "PlatformAdmin" pa ON u.id = pa."userId"
-);
+WHERE id NOT IN (SELECT id FROM superuser_orgs);
 
--- Clean up any remaining data not cascaded
--- Remove orphaned auth tokens
+-- Re-enable triggers
+ALTER TABLE "Order" ENABLE TRIGGER ALL;
+ALTER TABLE "Store" ENABLE TRIGGER ALL;
+ALTER TABLE "OrganizationMembership" ENABLE TRIGGER ALL;
+
+-- Clean up orphaned auth-related records
 DELETE FROM "AuthToken" 
 WHERE "userId" NOT IN (SELECT id FROM "User");
 
--- Remove orphaned sessions
 DELETE FROM "Session" 
 WHERE "userId" NOT IN (SELECT id FROM "User");
 
--- Remove orphaned accounts (OAuth/social login)
 DELETE FROM "Account" 
 WHERE "userId" NOT IN (SELECT id FROM "User");
 
--- Remove login throttle entries (cleanup)
 DELETE FROM "LoginThrottle" 
 WHERE "expiresAt" < NOW();
 
--- Verify superuser accounts still exist
-SELECT id, email, name, (SELECT COUNT(*) FROM "PlatformAdmin" WHERE "userId" = "User".id) as is_platform_admin
-FROM "User" 
-WHERE id IN (SELECT "userId" FROM "PlatformAdmin")
-OR email LIKE '%admin%'
-ORDER BY "createdAt" DESC;
-
--- Show final statistics
-SELECT 
-  'Organizations' as table_name, COUNT(*) as count FROM "Organization"
-UNION ALL
-SELECT 'Users', COUNT(*) FROM "User"
-UNION ALL
-SELECT 'Stores', COUNT(*) FROM "Store"
-UNION ALL
-SELECT 'Products', COUNT(*) FROM "Product"
-UNION ALL
-SELECT 'Customers', COUNT(*) FROM "Customer"
-UNION ALL
-SELECT 'Orders', COUNT(*) FROM "Order"
-ORDER BY table_name;
+-- Show results
+SELECT 'Cleanup Complete!' as status;
+SELECT COUNT(*) as organizations_remaining FROM "Organization";
+SELECT COUNT(*) as users_remaining FROM "User";
+SELECT COUNT(*) as stores_remaining FROM "Store";
