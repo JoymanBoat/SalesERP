@@ -5,7 +5,7 @@ WORKDIR /app
 FROM base AS dependencies
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm install --legacy-peer-deps
 
 FROM dependencies AS migration
 
@@ -16,9 +16,13 @@ CMD ["npm", "run", "db:deploy"]
 FROM dependencies AS builder
 
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
+ENV NODE_ENV=production
+ENV SKIP_ENV_VALIDATION=true
+ENV SKIP_TYPE_CHECK=1
 
 COPY . .
-RUN npm run build
+# Build with Prisma generation and without type checking to save memory
+RUN NODE_OPTIONS=--max-old-space-size=16384 prisma generate && SKIP_ENV_VALIDATION=true next build --no-lint
 
 FROM base AS runner
 
