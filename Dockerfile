@@ -37,6 +37,7 @@ ENV PORT=3000
 
 COPY --from=builder --chown=node:node /app/server.js ./
 COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/USER_MANUAL.md ./public/USER_MANUAL.md
 COPY --from=builder --chown=node:node /app/public/help ./public/help
 COPY --chown=node:node scripts/notification-scheduler.mjs scripts/local-notifications-client.mjs ./scripts/
