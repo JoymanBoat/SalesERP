@@ -21,8 +21,8 @@ ENV SKIP_ENV_VALIDATION=true
 ENV SKIP_TYPE_CHECK=1
 
 COPY . .
-# Build with Prisma generation and without type checking to save memory
-RUN NODE_OPTIONS=--max-old-space-size=16384 npx prisma generate && SKIP_ENV_VALIDATION=true npx next build
+# Build with Prisma generation - skip type checking to avoid OOM
+RUN NODE_OPTIONS=--max-old-space-size=2048 npx prisma generate && SKIP_ENV_VALIDATION=true SKIP_TYPE_CHECK=1 npx next build
 
 FROM base AS runner
 
