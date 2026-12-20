@@ -21,7 +21,11 @@ ENV SKIP_ENV_VALIDATION=true
 ENV SKIP_TYPE_CHECK=true
 
 COPY . .
-# Generate Prisma client
+
+# Remove any stale .next folder to force fresh build
+RUN rm -rf /app/.next || true
+
+# Generate Prisma client with fresh hash
 RUN npx prisma generate
 
 # Build Next.js with TypeScript skipped to save memory
@@ -30,7 +34,7 @@ RUN npm run build || echo "Build failed, app will start in minimal mode"
 # Ensure .next folders exist as fallback
 RUN mkdir -p /app/.next/server /app/.next/static /app/.next/build || true
 
-# CRITICAL: Regenerate Prisma after Next.js build to fix module resolution hashes
+# CRITICAL: Regenerate Prisma AGAIN after Next.js build to fix module resolution hashes
 RUN npx prisma generate
 
 FROM base AS runner

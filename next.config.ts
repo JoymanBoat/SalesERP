@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  swcMinify: true,
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   allowedDevOrigins: [
