@@ -15,6 +15,10 @@ CMD ["npm", "run", "db:deploy"]
 
 FROM dependencies AS builder
 
+ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy?schema=public
+ENV NODE_ENV=production
+ENV SKIP_ENV_VALIDATION=true
+
 COPY . .
 # Generate Prisma client only - build .next separately to avoid OOM
 RUN npx prisma generate
