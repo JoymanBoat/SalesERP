@@ -40,8 +40,8 @@ COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/package.json ./
 COPY --chown=node:node scripts/notification-scheduler.mjs scripts/local-notifications-client.mjs ./scripts/
 
-# Copy public assets if they exist
-COPY --chown=node:node public ./public 2>/dev/null || true
+# Copy public assets
+COPY --chown=node:node public ./public
 
 USER node
 
