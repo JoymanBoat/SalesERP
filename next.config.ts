@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  experimental: { 
+    serverActions: { bodySizeLimit: "5mb" },
+    turbopack: false,
+  },
   allowedDevOrigins: [
     ...(process.env.AUTH_URL ? [new URL(process.env.AUTH_URL).hostname] : []),
     "192.168.*.*",
