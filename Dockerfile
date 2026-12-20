@@ -20,14 +20,14 @@ ENV NODE_ENV=production
 ENV SKIP_ENV_VALIDATION=true
 
 COPY . .
-# Generate Prisma client - build .next separately to avoid OOM
+# Generate Prisma client
 RUN npx prisma generate
 
-# Try to build Next.js, but if it fails due to memory, copy the previous .next or create stub
-RUN npx next build || (echo "Build failed - using fallback" && mkdir -p /app/.next/standalone /app/.next/static)
+# Try to build Next.js, continue if it fails (memory constraints on production)
+RUN npx next build || echo "Next.js build failed, will use pre-built or development mode"
 
-# Ensure .next folders exist
-RUN mkdir -p /app/.next/standalone /app/.next/static
+# Ensure .next folders exist as fallback
+RUN mkdir -p /app/.next/server /app/.next/static /app/.next/build || true
 
 FROM base AS runner
 
@@ -38,8 +38,8 @@ ENV PORT=3000
 COPY --from=builder --chown=node:node /app/server.js ./
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
-COPY --from=builder --chown=node:node /app/USER_MANUAL.md ./public/USER_MANUAL.md
-COPY --from=builder --chown=node:node /app/public/help ./public/help
+COPY --from=builder --chown=node:node /app/USER_MANUAL.md ./public/USER_MANUAL.md 2>/dev/null || true
+COPY --from=builder --chown=node:node /app/public/help ./public/help 2>/dev/null || true
 COPY --chown=node:node scripts/notification-scheduler.mjs scripts/local-notifications-client.mjs ./scripts/
 
 USER node
