@@ -35,18 +35,19 @@ ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
-COPY --from=builder --chown=node:node /app/server.js ./
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
-COPY --from=builder --chown=node:node /app/USER_MANUAL.md ./public/USER_MANUAL.md 2>/dev/null || true
-COPY --from=builder --chown=node:node /app/public/help ./public/help 2>/dev/null || true
+COPY --from=builder --chown=node:node /app/package.json ./
 COPY --chown=node:node scripts/notification-scheduler.mjs scripts/local-notifications-client.mjs ./scripts/
+
+# Copy public assets if they exist
+COPY --chown=node:node public ./public 2>/dev/null || true
 
 USER node
 
 EXPOSE 3000
 
-CMD ["node", "server.js"]
+CMD ["node_modules/.bin/next", "start"]
 
 FROM postgres:17 AS database
 
