@@ -30,6 +30,9 @@ RUN npm run build || echo "Build failed, app will start in minimal mode"
 # Ensure .next folders exist as fallback
 RUN mkdir -p /app/.next/server /app/.next/static /app/.next/build || true
 
+# CRITICAL: Regenerate Prisma after Next.js build to fix module resolution hashes
+RUN npx prisma generate
+
 FROM base AS runner
 
 ENV NODE_ENV=production
