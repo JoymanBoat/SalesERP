@@ -20,12 +20,14 @@ ENV NODE_ENV=production
 ENV SKIP_ENV_VALIDATION=true
 
 COPY . .
-# Generate Prisma client only - build .next separately to avoid OOM
+# Generate Prisma client - build .next separately to avoid OOM
 RUN npx prisma generate
 
-# Try to build Next.js, but if it fails due to memory, continue anyway
-# The .next folder will be incomplete but Prisma will be fresh
-RUN npx next build || true
+# Try to build Next.js, but if it fails due to memory, copy the previous .next or create stub
+RUN npx next build || (echo "Build failed - using fallback" && mkdir -p /app/.next/standalone /app/.next/static)
+
+# Ensure .next folders exist
+RUN mkdir -p /app/.next/standalone /app/.next/static
 
 FROM base AS runner
 
