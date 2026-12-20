@@ -1,0 +1,2 @@
+-- Extract only user and organization data from backup for restore
+-- This will be used to restore just the essential data while keeping fresh schema

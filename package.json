@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "build:prod": "prisma generate && SKIP_ENV_VALIDATION=true next build --no-lint",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
