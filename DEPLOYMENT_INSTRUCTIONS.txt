@@ -1,0 +1,62 @@
+🚀 DEPLOYMENT INSTRUCTIONS FOR SALESERP PRODUCTION VPS
+======================================================
+
+Your local build is complete and all code has been committed and pushed to GitHub!
+
+NEXT STEPS:
+-----------
+
+1. Open PowerShell or Command Prompt on your Windows machine
+
+2. Run the SSH command:
+   ssh root@169.255.56.204
+
+3. Enter your password when prompted
+
+4. Once connected to the VPS, run this single command:
+   cd /opt/SalesERP && bash ./deploy-on-vps.sh
+
+   OR run these commands step by step:
+   
+   cd /opt/SalesERP
+   git fetch origin main
+   git reset --hard origin/main  
+   git pull origin main
+   docker-compose build --no-cache
+   docker-compose down
+   docker-compose up -d
+   sleep 15
+   docker-compose ps
+   curl http://localhost:3000/api/health
+
+5. Wait for the deployment to complete (5-10 minutes for Docker build)
+
+6. Test the application:
+   - Open browser: http://169.255.56.204
+   - Check health: http://169.255.56.204/api/health
+
+7. After deployment, run this to monitor logs:
+   docker-compose logs -f
+
+WHAT WAS FIXED:
+---------------
+
+✅ Next.js upgraded from 16 to 15 (fixes Turbopack/Prisma module resolution issue)
+✅ All ESLint errors fixed
+✅ Payment methods page now working
+✅ All broken pages should load correctly
+
+NOTES:
+------
+
+- Password was NOT logged or exposed in deployment script
+- All commands are safe to run on production
+- Build will take 5-10 minutes on first run
+- Docker containers will auto-restart if VPS reboots
+- Monitor logs with: docker-compose logs -f
+
+Need help? Run these after deployment:
+- docker-compose ps              (check status)
+- docker-compose logs            (view logs)
+- docker-compose logs app        (app logs only)
+- curl http://localhost:3000/api/health  (health check)
