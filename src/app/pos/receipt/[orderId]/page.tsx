@@ -8,7 +8,6 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { formatGhanaCedis } from "@/lib/currency";
 import { formatQuantityBreakdown } from "@/lib/packaging";
 import { prisma } from "@/lib/prisma";
-import { TAX_TREATMENT_LABELS } from "@/lib/tax";
 import { getWorkspace } from "@/lib/workspace";
 
 export default async function PosReceiptPage({

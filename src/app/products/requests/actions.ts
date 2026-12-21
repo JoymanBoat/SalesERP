@@ -96,6 +96,7 @@ export async function submitProductRequest(
         payload: {
           baseUnitName: validated.baseUnitName,
           categoryId: validated.categoryId,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as Record<string, any>,
       },
     });
@@ -172,6 +173,7 @@ export async function submitStockRequest(
         quantity: new Prisma.Decimal(validated.quantity),
         reason: validated.reason,
         requestKey,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         payload: {} as Record<string, any>,
       },
     });
@@ -237,7 +239,8 @@ export async function approveProductRequest(
     }
 
     // Update request status
-    const updatedRequest = await prisma.productApprovalRequest.update({
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const _updatedRequest = await prisma.productApprovalRequest.update({
       where: { id: validated.requestId },
       data: {
         status: ProductApprovalRequestStatus.APPROVED,
@@ -248,6 +251,7 @@ export async function approveProductRequest(
 
     // If this is an ADD_PRODUCT request, create the product and variant
     if (request.type === ProductApprovalRequestType.ADD_PRODUCT) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const payload = request.payload as Record<string, any>;
       const categoryId = payload.categoryId as string | undefined;
       const baseUnitName = payload.baseUnitName as string;
@@ -381,7 +385,8 @@ export async function rejectProductRequest(
     }
 
     // Update request status
-    const updatedRequest = await prisma.productApprovalRequest.update({
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const _updatedRequest = await prisma.productApprovalRequest.update({
       where: { id: validated.requestId },
       data: {
         status: ProductApprovalRequestStatus.REJECTED,

@@ -29,7 +29,6 @@ describe.skipIf(!url)("Product Approval Request Integration Tests", () => {
   let salesPersonId: string;
   let salesPersonMembershipId: string;
   let managerId: string;
-  let managerMembershipId: string;
   let ownerId: string;
   let ownerMembershipId: string;
   let productId: string;

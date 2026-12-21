@@ -1,6 +1,6 @@
 "use server";
 
-import { MembershipRole, PaymentMode, Prisma } from "@prisma/client";
+import { MembershipRole, PaymentMode } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

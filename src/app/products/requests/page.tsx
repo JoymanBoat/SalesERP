@@ -22,7 +22,7 @@ export default async function ProductApprovalsPage({
     operation: "view",
   });
 
-  const { status: rawStatus, type: rawType, page: rawPage, q = "" } = await searchParams;
+  const { status: rawStatus, type: rawType, page: rawPage } = await searchParams;
 
   const isSalesPerson = membership.role === MembershipRole.SALES_PERSON;
   const isApprover =
@@ -35,9 +35,8 @@ export default async function ProductApprovalsPage({
   const typeFilter =
     rawType === "product" || rawType === "stock" ? rawType : "all";
 
-  const query = q.trim().slice(0, 80);
-
   // Build where clause
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const where: any = {
     organizationId: organization.id,
     ...(statusFilter !== "all" && {

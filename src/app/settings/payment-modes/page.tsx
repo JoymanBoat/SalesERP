@@ -1,5 +1,4 @@
 import { MembershipRole } from "@prisma/client";
-import { CreditCard, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -60,7 +59,6 @@ export default async function PaymentModesPage() {
         <PaymentModesForm
           modes={modesData}
           organizationId={organization.id}
-          organizationName={organization.name}
         />
       </div>
 

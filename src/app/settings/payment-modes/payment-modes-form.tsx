@@ -21,11 +21,9 @@ const PAYMENT_MODES = {
 export default function PaymentModesForm({
   modes,
   organizationId,
-  organizationName,
 }: {
   modes: PaymentModeConfig[];
   organizationId: string;
-  organizationName: string;
 }) {
   const [state, formAction, isPending] = useActionState<PaymentModeActionState, FormData>(updatePaymentModes, {
     status: "idle",
