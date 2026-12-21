@@ -45,8 +45,8 @@ ENV PORT=3000
 
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
-# CRITICAL: Copy the GENERATED Prisma client from builder to override dependencies stage
-COPY --from=builder --chown=node:node /app/node_modules/@prisma ./node_modules/@prisma
+# CRITICAL: Copy generated Prisma client and runtime files
+COPY --from=builder --chown=node:node /app/.prisma ./.prisma
 COPY --from=builder --chown=node:node /app/package.json ./
 COPY --from=builder --chown=node:node /app/prisma ./prisma
 COPY --chown=node:node scripts/notification-scheduler.mjs scripts/local-notifications-client.mjs ./scripts/
