@@ -19,7 +19,6 @@ ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy?schema=public
 ENV NODE_ENV=production
 ENV SKIP_ENV_VALIDATION=true
 ENV SKIP_TYPE_CHECK=true
-ENV NEXT_SKIP_TURBOPACK=1
 
 COPY . .
 
