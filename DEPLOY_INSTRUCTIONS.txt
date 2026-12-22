@@ -1,0 +1,165 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                     DEPLOY TO PRODUCTION - STEP BY STEP                    ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+STEP 1: SSH into the production VPS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ssh root@169.255.56.204
+
+or
+
+ssh root@vm135paxu.omniposafrica.com
+
+
+STEP 2: Run this one-liner command to deploy
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+cd /path/to/SalesERP && git pull origin main && docker compose build app && docker compose stop app && docker compose up -d app && sleep 10 && docker compose logs app | tail -30
+
+
+STEP 3: Verify deployment was successful
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Look for messages like:
+  ✓ Ready in Xs
+  ✓ listening
+  
+No errors should appear.
+
+
+STEP 4: Test in browser
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Visit: https://apps.omniposafrica.com/help
+
+Should see:
+  ✓ Help page title
+  ✓ Quick-start cards
+  ✓ Full manual content below
+  ✓ "Download PDF manual" button
+
+
+STEP 5: Monitor logs (optional, keep terminal open)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+docker compose logs -f app
+
+
+QUICK DEPLOY SCRIPT (All-in-one)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Copy and paste the entire block below into your VPS terminal:
+
+---START COPY HERE---
+
+echo "🚀 Starting Help Page Fix Deployment..."
+cd /path/to/SalesERP
+echo "✓ Repository: $(pwd)"
+
+echo ""
+echo "📥 Pulling latest code..."
+git fetch origin
+git pull origin main
+echo "✓ Code pulled"
+
+echo ""
+echo "🔨 Building Docker image (this takes 3-5 minutes)..."
+docker compose build app
+echo "✓ Docker image built"
+
+echo ""
+echo "🛑 Stopping current app..."
+docker compose stop app || true
+sleep 2
+echo "✓ App stopped"
+
+echo ""
+echo "🚀 Starting new app..."
+docker compose up -d app
+sleep 10
+echo "✓ App started"
+
+echo ""
+echo "📋 Application status:"
+docker compose ps app
+
+echo ""
+echo "✅ Deployment complete!"
+echo ""
+echo "✓ Help page will be available at: https://apps.omniposafrica.com/help"
+echo "✓ Manual content API: https://apps.omniposafrica.com/help/manual-content"
+echo ""
+echo "📊 Recent logs (last 20 lines):"
+docker compose logs app | tail -20
+
+---END COPY HERE---
+
+
+WHAT TO EXPECT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✓ Docker build: 3-5 minutes (normal, it installs dependencies)
+✓ App startup: 10-20 seconds
+✓ Help page available: Immediately after startup
+✓ All prior data preserved: Yes, only code is updated
+
+
+TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+If Docker build fails:
+  docker compose build app --no-cache
+
+If help page still shows error:
+  docker compose logs app | grep -i error
+
+If you need to rollback:
+  git checkout HEAD~2
+  docker compose build app
+  docker compose up -d app
+
+
+WHAT WAS DEPLOYED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Commits:
+  ✓ bdbe308 - Core fix (API endpoint + updated help page)
+  ✓ 9acce67 - Deployment guides
+  ✓ 4d907ba - Status document
+
+Files:
+  ✓ src/app/help/page.tsx (updated)
+  ✓ src/app/help/manual-content/route.ts (new)
+  ✓ public/USER_MANUAL.md (new)
+
+
+VERIFICATION COMMANDS (after deployment)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Check app is running:
+  docker compose ps app
+
+Check help page locally:
+  docker compose exec app curl -s http://localhost:3000/help | grep "Help and user manual"
+
+Check API endpoint:
+  docker compose exec app curl -s http://localhost:3000/help/manual-content | head -50
+
+View full logs:
+  docker compose logs app
+
+Watch logs in real-time:
+  docker compose logs -f app
+
+Check for errors:
+  docker compose logs app | grep -i error
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                                                                            ║
+║                      🟢 READY TO DEPLOY!                                  ║
+║                                                                            ║
+║  SSH to 169.255.56.204 and run the deployment commands above.              ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
