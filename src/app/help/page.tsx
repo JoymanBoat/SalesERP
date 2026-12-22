@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import Link from "next/link";
 
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -21,9 +19,21 @@ function renderManual(manual: string) {
   });
 }
 
+async function getManualContent() {
+  try {
+    const response = await fetch(`${process.env.NEXTAUTH_URL || "https://apps.omniposafrica.com"}/help/manual-content`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Failed to fetch manual");
+    const data = await response.json();
+    return data.content || "";
+  } catch (error) {
+    console.error("Error fetching manual content:", error);
+    return "";
+  }
+}
+
 export default async function HelpPage() {
   const { session, membership, organization, store } = await getWorkspace({ operation: "view" });
-  const manual = await readFile(path.join(process.cwd(), "USER_MANUAL.md"), "utf8");
+  const manual = await getManualContent();
   return (
     <WorkspaceShell activeSection="help" membershipId={membership.id} organizationId={organization.id}
       organizationName={organization.name} storeId={store.id} storeName={store.name}
@@ -40,7 +50,7 @@ export default async function HelpPage() {
         <article className="data-panel"><h2>Using the application</h2><p>Open the relevant workspace section, confirm your location and register, then use the page actions to complete the task. Tables support search, filters, exports and row-level actions; selecting a row opens its edit view where available.</p><ol><li>Start from Overview and select the task area.</li><li>Use the primary green action to create or record information.</li><li>Review the confirmation message before leaving the page.</li></ol></article>
         <article className="data-panel help-usage-card"><h2>Visual usage guides</h2><p>Follow these quick visual guides for the most common workflows.</p><div className="help-usage-grid"><figure><img src="/help/guide-inventory.svg" alt="Visual guide for filtering stock movement history" /><figcaption>Filter and review stock movements</figcaption></figure><figure><img src="/help/guide-pos.svg" alt="Visual guide for adding items and completing a point of sale sale" /><figcaption>Add items and complete a sale</figcaption></figure></div></article>
       </div>
-      <section className="help-manual-panel data-panel"><div className="panel-title-row"><div><p className="eyebrow">Complete reference</p><h2>Full and detailed user manual</h2><p>Everything from setup and roles to inventory, sales, reports, expenses, warehouses, troubleshooting and technical operations.</p></div><a className="button-primary compact-action" href="/help/manual.pdf" download>Download PDF manual</a></div><div className="manual-content">{renderManual(manual)}</div></section>
+      <section className="help-manual-panel data-panel"><div className="panel-title-row"><div><p className="eyebrow">Complete reference</p><h2>Full and detailed user manual</h2><p>Everything from setup and roles to inventory, sales, reports, expenses, warehouses, troubleshooting and technical operations.</p></div><a className="button-primary compact-action" href="/help/manual.pdf" download>Download PDF manual</a></div><div className="manual-content">{manual ? renderManual(manual) : <p>Unable to load manual content. Please download the PDF manual using the button above.</p>}</div></section>
     </WorkspaceShell>
   );
 }
